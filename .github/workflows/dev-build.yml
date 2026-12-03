@@ -55,12 +55,17 @@ jobs:
       - name: Build release APK
         id: build
         env:
-          SIGNING_STORE_FILE: ${{ steps.signing.outputs.signed == 'true' && 'release.jks' || '' }}
+          SIGNED: ${{ steps.signing.outputs.signed }}
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          if [ "$SIGNED" = "true" ]; then
+            export SIGNING_STORE_FILE=release.jks
+          else
+            unset SIGNING_STORE_FILE SIGNING_STORE_PASSWORD SIGNING_KEY_ALIAS SIGNING_KEY_PASSWORD
+          fi
           short_sha=$(git rev-parse --short HEAD)
           last=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' HEAD 2>/dev/null || true)
           base="${last#v}"
