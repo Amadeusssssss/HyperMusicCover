@@ -65,6 +65,19 @@ class AmapTransitFocusTest {
         assertEquals("往滨海湾", AmapTransitFocus.pillDirection("往滨海湾"))
     }
 
+    @Test
+    fun balancedPillLeftMatchesVisualWidth() {
+        assertEquals("出站", AmapTransitFocus.balancedPillLeft("2", "南门·C2", "出站", "请出站", "即将出站"))
+        assertEquals("请出站", AmapTransitFocus.balancedPillLeft("2", "青松站·C", "出站", "请出站", "即将出站"))
+        assertEquals("即将出站", AmapTransitFocus.balancedPillLeft("2", "市民中心·D1", "出站", "请出站", "即将出站"))
+        assertEquals("出站", AmapTransitFocus.balancedPillLeft("11内环", "市民中心·D1", "出站", "请出站", "即将出站"))
+
+        assertEquals("换乘", AmapTransitFocus.balancedPillLeft("2", "南门·C2", "换乘", "请换乘", "即将换乘"))
+        assertEquals("请换乘", AmapTransitFocus.balancedPillLeft("102", "中心客运站", "换乘", "请换乘", "即将换乘"))
+        assertEquals("请换乘", AmapTransitFocus.balancedPillLeft("2", "往市民中心", "换乘", "请换乘", "即将换乘"))
+        assertEquals("即将换乘", AmapTransitFocus.balancedPillLeft("2", "往中心客运站", "换乘", "请换乘", "即将换乘"))
+    }
+
     // ------------------------------------------------------------------ copy
 
     @Test
@@ -194,7 +207,7 @@ class AmapTransitFocusTest {
 
         // Step 4 (index 3): 1 stop left before out-of-station bus->subway transfer
         val nearOutTransfer = models[3]
-        assertEquals("换乘", nearOutTransfer.pillLeftText)
+        assertEquals("请换乘", nearOutTransfer.pillLeftText)
         assertEquals(AmapTransitFocus.Glyph.WALK, nearOutTransfer.contentIcon)
         assertEquals("步行 65米至", nearOutTransfer.contentPre)
         assertEquals("2号线", nearOutTransfer.contentPill?.text)
@@ -202,6 +215,7 @@ class AmapTransitFocusTest {
 
         // Step 5 (index 4): out-of-station bus->subway transfer shows walk button, compact pill & full title
         val outTransfer = models[4]
+        assertEquals("换乘", outTransfer.pillLeftText)
         assertEquals("南门·C2", outTransfer.pillRightText)
         assertEquals("南门(C2口)", outTransfer.title)
         assertEquals("步行导航", outTransfer.actionButton)
@@ -220,11 +234,16 @@ class AmapTransitFocusTest {
         assertEquals("青松站·C", walkToSubway.pillRightText)
         assertEquals("青松站(C口)", walkToSubway.title)
 
+        // Step 12 (index 11): in-station subway->subway transfer balances left & right
+        val inTransfer = models[11]
+        assertEquals("请换乘", inTransfer.pillLeftText)
+        assertEquals("往市民中心", inTransfer.pillRightText)
+
         // Step 13 (index 12): Arrival/exit card keeps line badge, removes exit accent pill, uses Plan A formatting
         val arrivalExit = models[12]
         assertEquals("步行导航", arrivalExit.actionButton)
         assertEquals("2", arrivalExit.pillLeftChip)
-        assertEquals("准备出站", arrivalExit.pillLeftText)
+        assertEquals("即将出站", arrivalExit.pillLeftText)
         assertEquals("市民中心·D1", arrivalExit.pillRightText)
         assertEquals("出站", arrivalExit.prefix)
         assertEquals("市民中心(D1口)", arrivalExit.title)

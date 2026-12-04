@@ -461,6 +461,38 @@ internal object AmapTransitFocus {
         return if (bare.length >= 5) bare else "往$bare"
     }
 
+    private const val MAX_PILL_LEFT_UNITS = 6.2f
+
+    private fun visualUnits(s: String): Float {
+        var total = 0f
+        for (ch in s) {
+            total += if (ch.code <= 0x7f || ch == '·') 0.55f else 1.0f
+        }
+        return total
+    }
+
+    private fun chipUnits(chip: String): Float =
+        max(1.5f, 0.85f + visualUnits(chip) * 0.82f)
+
+    /**
+     * Picks the 2/3/4-char left capsule label whose total width (chip + label) best matches
+     * [rightText] without exceeding [MAX_PILL_LEFT_UNITS].
+     */
+    fun balancedPillLeft(
+        chip: String,
+        rightText: String,
+        short2: String,
+        mid3: String,
+        long4: String,
+    ): String {
+        val cUnits = chipUnits(chip)
+        val target = visualUnits(rightText)
+        val candidates = listOf(short2, mid3, long4)
+        val fitting = candidates.filter { cUnits + visualUnits(it) <= MAX_PILL_LEFT_UNITS }
+            .ifEmpty { listOf(short2) }
+        return fitting.minBy { kotlin.math.abs((cUnits + visualUnits(it)) - target) }
+    }
+
     private fun shortWaitPill(cd: Countdown): String {
         if (cd.warn1) return "已停运"
         Regex("(\\d+)\\s*分钟").find(cd.text1)?.groupValues?.get(1)?.let { return "${it}分钟" }
@@ -534,6 +566,7 @@ internal object AmapTransitFocus {
                 (next.onName.trim().isNotEmpty() && next.onName.trim() != off)
             val walkDist = formatDistance(next.transferWalkLength.trim().toDoubleOrNull()?.roundToInt() ?: 0)
             val nextBoard = stationWithPort(next.onName, if (!nextBus) next.inportName else "")
+            val transferPill = balancedPillLeft(chip, off, "换乘", "请换乘", "即将换乘")
 
             return if (differentStation && nextBoard.isNotEmpty()) {
                 val walkPhrase = if (walkDist.isNotEmpty()) "步行 ${walkDist}至" else "步行至"
@@ -541,7 +574,7 @@ internal object AmapTransitFocus {
                     pillLeftChip = chip,
                     pillLeftChipColor = color,
                     pillLeftChipBus = isBus,
-                    pillLeftText = "换乘",
+                    pillLeftText = transferPill,
                     pillRightText = off,
                     iconMain = badgeMain,
                     iconSub = badgeSub,
@@ -561,7 +594,7 @@ internal object AmapTransitFocus {
                     pillLeftChip = chip,
                     pillLeftChipColor = color,
                     pillLeftChipBus = isBus,
-                    pillLeftText = "换乘",
+                    pillLeftText = transferPill,
                     pillRightText = off,
                     iconMain = badgeMain,
                     iconSub = badgeSub,
@@ -669,7 +702,7 @@ internal object AmapTransitFocus {
                 pillLeftChip = chip,
                 pillLeftChipColor = color,
                 pillLeftChipBus = targetBus,
-                pillLeftText = "换乘",
+                pillLeftText = balancedPillLeft(chip, nextStationPill, "换乘", "请换乘", "即将换乘"),
                 pillRightText = nextStationPill,
                 iconMain = badgeMain,
                 iconSub = badgeSub,
@@ -686,12 +719,13 @@ internal object AmapTransitFocus {
             )
         } else {
             val stop = cur.offName.trim().ifEmpty { card.primary }
+            val right = pillDirection(dir).ifEmpty { stop }
             Model(
                 pillLeftChip = chip,
                 pillLeftChipColor = color,
                 pillLeftChipBus = targetBus,
-                pillLeftText = "换乘",
-                pillRightText = dir.ifEmpty { stop },
+                pillLeftText = balancedPillLeft(chip, right, "换乘", "请换乘", "即将换乘"),
+                pillRightText = right,
                 iconMain = badgeMain,
                 iconSub = badgeSub,
                 iconColor = color,
@@ -720,12 +754,12 @@ internal object AmapTransitFocus {
         val dest = trip.destStation.trim()
         val hasExitWalk = endLen > 0 && dest.isNotEmpty()
         val hasSubwayExit = !isBus && exit.isNotEmpty()
+        val pillRightText = if (hasSubwayExit) stationWithPortCompact(stop, exit) else stop
         val pillLeftText = if (hasSubwayExit) {
-            if (chip.length <= 2) "准备出站" else "请出站"
+            balancedPillLeft(chip, pillRightText, "出站", "请出站", "即将出站")
         } else {
             "已到站"
         }
-        val pillRightText = if (hasSubwayExit) stationWithPortCompact(stop, exit) else stop
         val prefix = if (hasSubwayExit) "出站" else ""
         val expandedTitle = when {
             hasSubwayExit -> stationWithPort(stop, exit)
