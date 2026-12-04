@@ -58,6 +58,13 @@ class AmapTransitFocusTest {
         assertEquals("人民公园", AmapTransitFocus.stationWithPortCompact("人民公园", ""))
     }
 
+    @Test
+    fun pillDirectionAdaptsPrefixByLength() {
+        assertEquals("中心客运站", AmapTransitFocus.pillDirection("往中心客运站"))
+        assertEquals("往西湖公园", AmapTransitFocus.pillDirection("往西湖公园"))
+        assertEquals("往滨海湾", AmapTransitFocus.pillDirection("往滨海湾"))
+    }
+
     // ------------------------------------------------------------------ copy
 
     @Test
@@ -204,6 +211,10 @@ class AmapTransitFocusTest {
         val nearExit = models[6]
         assertNull(nearExit.contentPill)
 
+        // Step 8 (index 7): Arrival without exit walk shows balanced 到站 pill
+        val arrivalNoWalk = models[7]
+        assertEquals("已到站", arrivalNoWalk.pillLeftText)
+
         // Step 9 (index 8): walk to subway station uses compact pill and formal expanded title
         val walkToSubway = models[8]
         assertEquals("青松站·C", walkToSubway.pillRightText)
@@ -213,13 +224,13 @@ class AmapTransitFocusTest {
         val arrivalExit = models[12]
         assertEquals("步行导航", arrivalExit.actionButton)
         assertEquals("2", arrivalExit.pillLeftChip)
-        assertEquals("出站", arrivalExit.pillLeftText)
+        assertEquals("准备出站", arrivalExit.pillLeftText)
         assertEquals("市民中心·D1", arrivalExit.pillRightText)
         assertEquals("出站", arrivalExit.prefix)
         assertEquals("市民中心(D1口)", arrivalExit.title)
         assertNull(arrivalExit.titlePill)
 
-        // Step 2, 10, 14: waiting capsule toggle (countdown vs split direction)
+        // Step 2, 10, 14: waiting capsule toggle (countdown vs 开往 direction)
         fun modelAt(idx: Int): AmapTransitFocus.Model {
             val trip = AmapTransitCard.Trip.parse(JSONObject(steps[idx].entity))
             return AmapTransitFocus.modelOf(trip, AmapTransitCard.of(trip)!!)!!
@@ -227,19 +238,19 @@ class AmapTransitFocusTest {
         AmapTransitFocus.waitCountdownInPill = true
         try {
             assertEquals("102", modelAt(1).pillLeftChip)
-            assertEquals("7分", modelAt(1).pillLeftText)
-            assertEquals("往中心客运站", modelAt(1).pillRightText)
-            assertEquals("3分", modelAt(9).pillLeftText)
+            assertEquals("7分钟", modelAt(1).pillLeftText)
+            assertEquals("中心客运站", modelAt(1).pillRightText)
+            assertEquals("3分钟", modelAt(9).pillLeftText)
             assertEquals("往西湖公园", modelAt(9).pillRightText)
-            assertEquals("停运", modelAt(13).pillLeftText)
+            assertEquals("已停运", modelAt(13).pillLeftText)
             assertEquals("往滨海湾", modelAt(13).pillRightText)
 
             AmapTransitFocus.waitCountdownInPill = false
-            assertEquals("方向", modelAt(1).pillLeftText)
+            assertEquals("开往", modelAt(1).pillLeftText)
             assertEquals("中心客运站", modelAt(1).pillRightText)
-            assertEquals("方向", modelAt(9).pillLeftText)
+            assertEquals("开往", modelAt(9).pillLeftText)
             assertEquals("西湖公园", modelAt(9).pillRightText)
-            assertEquals("停运", modelAt(13).pillLeftText)
+            assertEquals("已停运", modelAt(13).pillLeftText)
             assertEquals("往滨海湾", modelAt(13).pillRightText)
         } finally {
             AmapTransitFocus.waitCountdownInPill = true

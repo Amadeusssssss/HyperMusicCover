@@ -240,7 +240,7 @@
     <string name="features_transit_summary">Proactive, thoughtful service~</string>
     <string name="transit_enabled">Subway trips on the island</string>
     <string name="transit_wait_cd_title">Countdown in waiting capsule</string>
-    <string name="transit_wait_cd_summary">Show minutes on the left when on, or split direction when off</string>
+    <string name="transit_wait_cd_summary">Show minutes on the left when on, or destination direction when off</string>
     <string name="transit_showcase_title">Island walkthrough</string>
     <string name="transit_showcase_summary">Step through bus, subway and transfer cards</string>
     <string name="transit_showcase_progress">Step %1$d/%2$d · %3$s</string>

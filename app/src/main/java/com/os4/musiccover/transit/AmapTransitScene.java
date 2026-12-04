@@ -135,6 +135,7 @@ public final class AmapTransitScene implements ImmersiveScene {
             return true;
         });
         Settings.TRANSIT_WAIT_CD.apply((c, on) -> {
+            Settings.TRANSIT_WAIT_CD.set(on);
             tellAmap(c);
             return true;
         });

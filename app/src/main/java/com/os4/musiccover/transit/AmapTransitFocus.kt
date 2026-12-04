@@ -454,12 +454,19 @@ internal object AmapTransitFocus {
         )
     }
 
+    /** Drops leading 「往」 when bare destination is 5+ chars so waiting capsule halves balance. */
+    fun pillDirection(dir: String): String {
+        val bare = dir.trim().removePrefix("往").trim()
+        if (bare.isEmpty()) return dir.trim()
+        return if (bare.length >= 5) bare else "往$bare"
+    }
+
     private fun shortWaitPill(cd: Countdown): String {
-        if (cd.warn1) return "停运"
-        Regex("(\\d+)\\s*分钟").find(cd.text1)?.groupValues?.get(1)?.let { return "${it}分" }
-        if (cd.text1.contains("进站")) return "进站"
-        if (cd.text1.contains("到站")) return "到站"
-        return "候车"
+        if (cd.warn1) return "已停运"
+        Regex("(\\d+)\\s*分钟").find(cd.text1)?.groupValues?.get(1)?.let { return "${it}分钟" }
+        if (cd.text1.contains("进站")) return "即将进站"
+        if (cd.text1.contains("到站")) return "即将到站"
+        return "候车中"
     }
 
     private fun buildWaiting(trip: AmapTransitCard.Trip, card: AmapTransitCard.Card, eta: String): Model {
@@ -473,13 +480,11 @@ internal object AmapTransitFocus {
         val cd = countdownFor(cur, compact = false)
         val door = if (!isBus) cleanDoorTip(cur.carriageTip) else ""
 
+        val bareDir = dir.removePrefix("往").trim().ifEmpty { dir }
         val (pillLeftText, pillRightText) = when {
-            cd.warn1 -> "停运" to dir
-            waitCountdownInPill -> shortWaitPill(cd) to dir
-            else -> {
-                val bareDir = dir.removePrefix("往").trim().ifEmpty { dir }
-                "方向" to bareDir
-            }
+            cd.warn1 -> "已停运" to pillDirection(dir)
+            waitCountdownInPill -> shortWaitPill(cd) to pillDirection(dir)
+            else -> "开往" to bareDir
         }
 
         // Line 3: countdown + optional door tip (subway) or stops left / interval (bus)
@@ -715,7 +720,11 @@ internal object AmapTransitFocus {
         val dest = trip.destStation.trim()
         val hasExitWalk = endLen > 0 && dest.isNotEmpty()
         val hasSubwayExit = !isBus && exit.isNotEmpty()
-        val pillLeftText = if (hasSubwayExit) "出站" else "到站"
+        val pillLeftText = if (hasSubwayExit) {
+            if (chip.length <= 2) "准备出站" else "请出站"
+        } else {
+            "已到站"
+        }
         val pillRightText = if (hasSubwayExit) stationWithPortCompact(stop, exit) else stop
         val prefix = if (hasSubwayExit) "出站" else ""
         val expandedTitle = when {
