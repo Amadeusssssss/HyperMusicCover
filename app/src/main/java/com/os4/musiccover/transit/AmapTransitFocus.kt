@@ -205,6 +205,13 @@ internal object AmapTransitFocus {
         return "$bareStation·$compactPort"
     }
 
+    /** Rejects misparsed direction strings such as 「西湖方向」 when extracting station exit. */
+    fun cleanExit(raw: String): String {
+        val s = raw.trim().trim('(', ')', '（', '）').trim()
+        if (s.isEmpty() || s.endsWith("方向")) return ""
+        return s
+    }
+
     /** Extracts 「00:52到达」 from remainMessage or computes from pathRemainTime seconds. */
     fun extractEta(remainMessage: String, pathRemainTime: Int, nowMs: Long = System.currentTimeMillis()): String {
         val m = Regex("(\\d{1,2}:\\d{2})\\s*到达").find(remainMessage)
@@ -619,10 +626,13 @@ internal object AmapTransitFocus {
             }
         }
 
+        val totalStops = cur.via.size + 1
+        val clearlyEarly = totalStops >= 3 && trip.legPercent in 0.0..0.30
+
         // Case B: 1 stop left before final alighting (NEXT_DESTINATION or remain == 1 with no next ride)
-        if ((remain == 1 || card.status == AmapTransitCard.NEXT_DESTINATION) && next == null) {
+        if (!clearlyEarly && (remain == 1 || card.status == AmapTransitCard.NEXT_DESTINATION) && next == null) {
             val off = cur.offName.trim().ifEmpty { stopName }
-            val exit = trip.exitName.trim()
+            val exit = cleanExit(trip.exitName)
             val openDir = cur.openDirection.trim()
             val exitText = if (!isBus && exit.isNotEmpty()) "${exit}出站" else ""
             val contentPre = when {
@@ -654,12 +664,13 @@ internal object AmapTransitFocus {
         // Case C: Normal riding (下一站 / 当前站) — switch collapsed pill to cruise count after delay.
         val word = if (card.status == AmapTransitCard.ARRIVE_COMMON_STATION) "当前站" else "下一站"
         val off = cur.offName.trim().ifEmpty { trip.destStation.trim() }
+        val effectiveRemain = if (clearlyEarly && remain <= 1) totalStops else max(remain, 1)
         val useCruise = cruisePill && card.status == AmapTransitCard.NEXT_STATION && off.isNotEmpty()
         val (contentPre, contentPill) = if (next != null) {
             val verb = if (off.length >= 6) "换" else "换乘"
-            "${max(remain, 1)}站后 ${off}$verb" to PillSpec(next.lineName.trim(), lineColor(next), AmapTransitCard.bus(next.type))
+            "${effectiveRemain}站后 ${off}$verb" to PillSpec(next.lineName.trim(), lineColor(next), AmapTransitCard.bus(next.type))
         } else {
-            val pre = if (off.isNotEmpty()) "${max(remain, 1)}站后 ${off}下车" else "${max(remain, 1)}站后下车"
+            val pre = if (off.isNotEmpty()) "${effectiveRemain}站后 ${off}下车" else "${effectiveRemain}站后下车"
             pre to null
         }
 
@@ -667,7 +678,7 @@ internal object AmapTransitFocus {
             pillLeftChip = chip,
             pillLeftChipColor = color,
             pillLeftChipBus = isBus,
-            pillLeftText = if (useCruise) "${max(remain, 1)}站后" else word,
+            pillLeftText = if (useCruise) "${effectiveRemain}站后" else word,
             pillRightText = if (useCruise) off else stopName,
             iconMain = badgeMain,
             iconSub = badgeSub,
@@ -756,7 +767,7 @@ internal object AmapTransitFocus {
         val chip = shortLineChip(cur.lineName, isBus)
         val (badgeMain, badgeSub) = splitLoopBadge(chip)
         val stop = cur.offName.trim().ifEmpty { card.primary }
-        val exit = trip.exitName.trim()
+        val exit = cleanExit(trip.exitName)
         val openDir = cur.openDirection.trim()
         val endLen = trip.endFootLength.trim().toDoubleOrNull()?.roundToInt() ?: 0
         val endDur = trip.endFootDuration.trim().toDoubleOrNull()?.roundToInt() ?: 0

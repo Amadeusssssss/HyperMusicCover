@@ -1,5 +1,6 @@
 package com.os4.musiccover.transit
 
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -298,5 +299,35 @@ class AmapTransitFocusTest {
         } finally {
             AmapTransitFocus.waitCountdownInPill = true
         }
+    }
+
+    @Test
+    fun exitParserRejectsDirectionTags() {
+        fun cardWith(vararg items: String): JSONObject = JSONObject().put("titleItems",
+            JSONArray().apply { items.forEach { put(JSONObject().put("text", it)) } })
+
+        assertEquals("", AmapTransitEntity.exit(cardWith("下一站", "青松站", "(西湖方向)", "换乘")))
+        assertEquals("", AmapTransitEntity.exit(cardWith("1站", "后", "(内环)")))
+        assertEquals("D1口", AmapTransitEntity.exit(cardWith("1站", "后", "·", "市民中心", "(D1口)", "出站")))
+        assertEquals("东北口", AmapTransitEntity.exit(cardWith("市民中心", "(东北口)", "出站")))
+        assertEquals("", AmapTransitFocus.cleanExit("西湖方向"))
+        assertEquals("D1口", AmapTransitFocus.cleanExit("(D1口)"))
+    }
+
+    @Test
+    fun earlyProgressOnMultiStopLegDoesNotShowSoonAlight() {
+        val tripJson = JSONObject(AmapTransitShowcase.steps[10].entity).apply {
+            put("status", AmapTransitCard.NEXT_DESTINATION)
+            put("exitName", "西湖方向")
+            put("legPercent", 0.06)
+            val legs = getJSONArray("navi")
+            legs.getJSONObject(1).put("remainStations", 1)
+        }
+        val trip = AmapTransitCard.Trip.parse(tripJson)
+        val card = AmapTransitCard.of(trip)!!
+        val model = AmapTransitFocus.modelOf(trip, card)!!
+        assertNotEquals("即将下车", model.prefix)
+        assertFalse(model.contentPre.contains("西湖方向"))
+        assertFalse(model.contentPre.contains("出站"))
     }
 }

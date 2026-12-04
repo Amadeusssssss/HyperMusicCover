@@ -573,7 +573,7 @@ internal object AmapTransitShare {
         val pct = loc?.optDouble("persent", -1.0) ?: -1.0
         var remain = counted ?: if (milestones.counted || total <= 0) 0 else total
         val atStartByName = named >= total && total >= 3
-        val atStartByPct = total >= 3 && !milestones.counted && pct in 0.0..0.25
+        val atStartByPct = total >= 3 && pct in 0.0..0.30
         if (remain <= 1 && (atStartByName || atStartByPct)) {
             remain = if (named > 1) named else total
         }
