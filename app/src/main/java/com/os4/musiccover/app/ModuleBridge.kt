@@ -1128,6 +1128,33 @@ object ModuleBridge {
         return Commute(true, b.getBoolean("learning"), b.getInt("trips"), routes)
     }
 
+    data class ShowcaseResult(
+        val ok: Boolean = false,
+        val total: Int = 0,
+        val label: String = "",
+    )
+
+    /**
+     * Drives the step-by-step Super Island walkthrough inside 高德's process (`AmapTransitShowcase`).
+     * Passing null for [index] dismisses the preview island.
+     */
+    suspend fun transitShowcase(context: Context, index: Int?): ShowcaseResult {
+        val i = Intent("com.os4.musiccover.AMAPPROBE")
+            .setPackage("com.autonavi.minimap")
+            .putExtra("transit", if (index != null) "showcase" else "end")
+        if (index != null) i.putExtra("why", index.toString())
+        val r = broadcast(context.applicationContext, i) ?: return ShowcaseResult()
+        val data = r.data.orEmpty()
+        if (data.isEmpty()) return ShowcaseResult()
+        if (index != null && data.startsWith("showcase|")) {
+            val parts = data.split('|', limit = 3)
+            if (parts.size == 3) {
+                return ShowcaseResult(true, parts[1].toIntOrNull() ?: 0, parts[2])
+            }
+        }
+        return ShowcaseResult(ok = true)
+    }
+
     private fun fromBundle(b: Bundle?): State {
         if (b == null || !b.getBoolean("alive", false)) {
             return State(inert = b?.getBoolean("inert", false) == true)
