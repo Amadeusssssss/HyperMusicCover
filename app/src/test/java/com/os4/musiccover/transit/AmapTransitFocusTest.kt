@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -44,6 +45,17 @@ class AmapTransitFocusTest {
         assertEquals("南门(C2口)", AmapTransitFocus.stationWithPort("南门", "(C2口)"))
         assertEquals("青松站(C口)", AmapTransitFocus.stationWithPort("青松站(C口)", "C口"))
         assertEquals("人民公园", AmapTransitFocus.stationWithPort("人民公园", ""))
+    }
+
+    @Test
+    fun stationWithPortCompactTrimsAlphaPortSuffix() {
+        assertEquals("南门·C2", AmapTransitFocus.stationWithPortCompact("南门", "C2口"))
+        assertEquals("市民中心·D1", AmapTransitFocus.stationWithPortCompact("市民中心", "D1口"))
+        assertEquals("青松站·C", AmapTransitFocus.stationWithPortCompact("青松站", "C口"))
+        assertEquals("青松站·C", AmapTransitFocus.stationWithPortCompact("青松站(C口)", "C口"))
+        assertEquals("青松站·北口", AmapTransitFocus.stationWithPortCompact("青松站", "北口"))
+        assertEquals("南门·1号口", AmapTransitFocus.stationWithPortCompact("南门", "1号口"))
+        assertEquals("人民公园", AmapTransitFocus.stationWithPortCompact("人民公园", ""))
     }
 
     // ------------------------------------------------------------------ copy
@@ -181,17 +193,31 @@ class AmapTransitFocusTest {
         assertEquals("2号线", nearOutTransfer.contentPill?.text)
         assertEquals("南门(C2口)", nearOutTransfer.contentPost)
 
-        // Step 5 (index 4): out-of-station bus->subway transfer shows walk button and hides ETA
+        // Step 5 (index 4): out-of-station bus->subway transfer shows walk button, compact pill & full title
         val outTransfer = models[4]
+        assertEquals("南门·C2", outTransfer.pillRightText)
+        assertEquals("南门(C2口)", outTransfer.title)
         assertEquals("步行导航", outTransfer.actionButton)
         assertEquals("", outTransfer.eta)
 
-        // Step 13 (index 12): Arrival/exit card exposes CTA and balanced exit pill [D1口] 出站 | 市民中心
+        // Step 7 (index 6): 1 stop before alighting renders plain exit text without accent pill
+        val nearExit = models[6]
+        assertNull(nearExit.contentPill)
+
+        // Step 9 (index 8): walk to subway station uses compact pill and formal expanded title
+        val walkToSubway = models[8]
+        assertEquals("青松站·C", walkToSubway.pillRightText)
+        assertEquals("青松站(C口)", walkToSubway.title)
+
+        // Step 13 (index 12): Arrival/exit card keeps line badge, removes exit accent pill, uses Plan A formatting
         val arrivalExit = models[12]
         assertEquals("步行导航", arrivalExit.actionButton)
-        assertEquals("D1口", arrivalExit.pillLeftChip)
+        assertEquals("2", arrivalExit.pillLeftChip)
         assertEquals("出站", arrivalExit.pillLeftText)
-        assertEquals("市民中心", arrivalExit.pillRightText)
+        assertEquals("市民中心·D1", arrivalExit.pillRightText)
+        assertEquals("出站", arrivalExit.prefix)
+        assertEquals("市民中心(D1口)", arrivalExit.title)
+        assertNull(arrivalExit.titlePill)
 
         // Step 2, 10, 14: waiting capsule toggle (countdown vs split direction)
         fun modelAt(idx: Int): AmapTransitFocus.Model {

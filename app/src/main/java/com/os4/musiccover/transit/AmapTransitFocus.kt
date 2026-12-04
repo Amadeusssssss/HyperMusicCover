@@ -189,6 +189,22 @@ internal object AmapTransitFocus {
         return "$s($p)"
     }
 
+    /** Compact station+port for narrow capsules: 「南门」+「C2口」->「南门·C2」, 「青松站」+「北口」->「青松站·北口」. */
+    fun stationWithPortCompact(station: String, port: String): String {
+        val s = station.trim()
+        val rawPort = port.trim().trim('(', ')', '（', '）')
+        if (s.isEmpty()) return rawPort
+        if (rawPort.isEmpty()) return s
+        val bareStation = s.replace(Regex("[（(]${Regex.escape(rawPort)}[）)]$"), "").trim()
+        if (bareStation.contains(rawPort)) return bareStation
+        val compactPort = if (Regex("^[A-Za-z][A-Za-z0-9]*口$").matches(rawPort)) {
+            rawPort.dropLast(1)
+        } else {
+            rawPort
+        }
+        return "$bareStation·$compactPort"
+    }
+
     /** Extracts 「00:52到达」 from remainMessage or computes from pathRemainTime seconds. */
     fun extractEta(remainMessage: String, pathRemainTime: Int, nowMs: Long = System.currentTimeMillis()): String {
         val m = Regex("(\\d{1,2}:\\d{2})\\s*到达").find(remainMessage)
@@ -408,6 +424,11 @@ internal object AmapTransitFocus {
         } else {
             trip.destStation.trim().ifEmpty { card.rightWhite.trim() }
         }
+        val pillTarget = if (next != null) {
+            stationWithPortCompact(next.onName, if (AmapTransitCard.subway(next.type)) next.inportName else "")
+        } else {
+            target
+        }
         val len = cur?.walkLength?.trim()?.toDoubleOrNull()?.roundToInt() ?: 0
         val dur = cur?.walkDuration?.trim()?.toDoubleOrNull()?.roundToInt() ?: 0
         val walkText = formatWalk(len, dur, "步行").ifEmpty { card.lockSubtitle }
@@ -421,7 +442,7 @@ internal object AmapTransitFocus {
         return Model(
             pillLeftWalker = true,
             pillLeftText = "步行至",
-            pillRightText = target,
+            pillRightText = pillTarget,
             iconWalker = true,
             prefix = "步行至",
             title = target,
@@ -557,11 +578,13 @@ internal object AmapTransitFocus {
             val off = cur.offName.trim().ifEmpty { stopName }
             val exit = trip.exitName.trim()
             val openDir = cur.openDirection.trim()
-            val exitPill = if (!isBus && exit.isNotEmpty()) PillSpec(exit, color, false) else null
-            val contentPre = if (exitPill == null) openDir.ifEmpty { "下一站请准备下车" } else ""
-            val contentPost = if (exitPill != null) {
-                if (openDir.isNotEmpty()) "出站 · $openDir" else "出站"
-            } else ""
+            val exitText = if (!isBus && exit.isNotEmpty()) "${exit}出站" else ""
+            val contentPre = when {
+                exitText.isNotEmpty() && openDir.isNotEmpty() -> "$exitText · $openDir"
+                exitText.isNotEmpty() -> exitText
+                openDir.isNotEmpty() -> openDir
+                else -> "下一站请准备下车"
+            }
             return Model(
                 pillLeftChip = chip,
                 pillLeftChipColor = color,
@@ -576,8 +599,8 @@ internal object AmapTransitFocus {
                 title = off,
                 eta = compactEtaIfNeeded(eta, 4 + off.length),
                 contentPre = contentPre,
-                contentPill = exitPill,
-                contentPost = contentPost,
+                contentPill = null,
+                contentPost = "",
                 track = track,
             )
         }
@@ -627,6 +650,9 @@ internal object AmapTransitFocus {
         val nextStation = next?.let {
             stationWithPort(it.onName, if (!targetBus) it.inportName else "")
         }.orEmpty()
+        val nextStationPill = next?.let {
+            stationWithPortCompact(it.onName, if (!targetBus) it.inportName else "")
+        }.orEmpty()
         val walkLen = next?.transferWalkLength?.trim()?.toDoubleOrNull()?.roundToInt() ?: 0
         val walkDur = next?.transferWalkDuration?.trim()?.toDoubleOrNull()?.roundToInt() ?: 0
         val walkLabel = if (outOfStation) "站外步行" else "站内换乘"
@@ -639,7 +665,7 @@ internal object AmapTransitFocus {
                 pillLeftChipColor = color,
                 pillLeftChipBus = targetBus,
                 pillLeftText = "换乘",
-                pillRightText = nextStation,
+                pillRightText = nextStationPill,
                 iconMain = badgeMain,
                 iconSub = badgeSub,
                 iconColor = color,
@@ -688,28 +714,30 @@ internal object AmapTransitFocus {
         val endDur = trip.endFootDuration.trim().toDoubleOrNull()?.roundToInt() ?: 0
         val dest = trip.destStation.trim()
         val hasExitWalk = endLen > 0 && dest.isNotEmpty()
-
-        val (pillChip, pillChipBus, pillLeftText) = if (!isBus && exit.isNotEmpty()) {
-            Triple(exit, false, "出站")
-        } else {
-            Triple(chip, isBus, "到站")
+        val hasSubwayExit = !isBus && exit.isNotEmpty()
+        val pillLeftText = if (hasSubwayExit) "出站" else "到站"
+        val pillRightText = if (hasSubwayExit) stationWithPortCompact(stop, exit) else stop
+        val prefix = if (hasSubwayExit) "出站" else ""
+        val expandedTitle = when {
+            hasSubwayExit -> stationWithPort(stop, exit)
+            hasExitWalk -> "$stop · 已到站"
+            else -> stop
         }
 
         return if (hasExitWalk) {
-            val titlePill = if (!isBus && exit.isNotEmpty()) PillSpec("${exit}出站", color, false) else null
-            val titleText = if (titlePill != null) stop else "$stop · 已到站"
             Model(
-                pillLeftChip = pillChip,
+                pillLeftChip = chip,
                 pillLeftChipColor = color,
-                pillLeftChipBus = pillChipBus,
+                pillLeftChipBus = isBus,
                 pillLeftText = pillLeftText,
-                pillRightText = stop,
+                pillRightText = pillRightText,
                 iconMain = badgeMain,
                 iconSub = badgeSub,
                 iconColor = color,
                 iconBus = isBus,
-                title = titleText,
-                titlePill = titlePill,
+                prefix = prefix,
+                title = expandedTitle,
+                titlePill = null,
                 contentIcon = Glyph.WALK,
                 contentPre = "步行至 $dest",
                 subText1 = formatWalk(endLen, endDur),
@@ -717,17 +745,18 @@ internal object AmapTransitFocus {
             )
         } else {
             Model(
-                pillLeftChip = pillChip,
+                pillLeftChip = chip,
                 pillLeftChipColor = color,
-                pillLeftChipBus = pillChipBus,
+                pillLeftChipBus = isBus,
                 pillLeftText = pillLeftText,
-                pillRightText = stop,
+                pillRightText = pillRightText,
                 iconMain = badgeMain,
                 iconSub = badgeSub,
                 iconColor = color,
                 iconBus = isBus,
-                title = stop,
-                titlePill = if (!isBus && exit.isNotEmpty()) PillSpec("${exit}出站", color, false) else null,
+                prefix = prefix,
+                title = expandedTitle,
+                titlePill = null,
                 contentPre = if (openDir.isNotEmpty()) "已到站 · $openDir" else "已到站",
             )
         }
