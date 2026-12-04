@@ -181,7 +181,42 @@ class AmapTransitFocusTest {
         assertEquals("2号线", nearOutTransfer.contentPill?.text)
         assertEquals("南门(C2口)", nearOutTransfer.contentPost)
 
-        // Step 13 (index 12): Arrival/exit card exposes the Walk Navigation CTA button
-        assertEquals("步行导航", models[12].actionButton)
+        // Step 5 (index 4): out-of-station bus->subway transfer shows walk button and hides ETA
+        val outTransfer = models[4]
+        assertEquals("步行导航", outTransfer.actionButton)
+        assertEquals("", outTransfer.eta)
+
+        // Step 13 (index 12): Arrival/exit card exposes CTA and balanced exit pill [D1口] 出站 | 市民中心
+        val arrivalExit = models[12]
+        assertEquals("步行导航", arrivalExit.actionButton)
+        assertEquals("D1口", arrivalExit.pillLeftChip)
+        assertEquals("出站", arrivalExit.pillLeftText)
+        assertEquals("市民中心", arrivalExit.pillRightText)
+
+        // Step 2, 10, 14: waiting capsule toggle (countdown vs split direction)
+        fun modelAt(idx: Int): AmapTransitFocus.Model {
+            val trip = AmapTransitCard.Trip.parse(JSONObject(steps[idx].entity))
+            return AmapTransitFocus.modelOf(trip, AmapTransitCard.of(trip)!!)!!
+        }
+        AmapTransitFocus.waitCountdownInPill = true
+        try {
+            assertEquals("102", modelAt(1).pillLeftChip)
+            assertEquals("7分", modelAt(1).pillLeftText)
+            assertEquals("往中心客运站", modelAt(1).pillRightText)
+            assertEquals("3分", modelAt(9).pillLeftText)
+            assertEquals("往西湖公园", modelAt(9).pillRightText)
+            assertEquals("停运", modelAt(13).pillLeftText)
+            assertEquals("往滨海湾", modelAt(13).pillRightText)
+
+            AmapTransitFocus.waitCountdownInPill = false
+            assertEquals("方向", modelAt(1).pillLeftText)
+            assertEquals("中心客运站", modelAt(1).pillRightText)
+            assertEquals("方向", modelAt(9).pillLeftText)
+            assertEquals("西湖公园", modelAt(9).pillRightText)
+            assertEquals("停运", modelAt(13).pillLeftText)
+            assertEquals("往滨海湾", modelAt(13).pillRightText)
+        } finally {
+            AmapTransitFocus.waitCountdownInPill = true
+        }
     }
 }

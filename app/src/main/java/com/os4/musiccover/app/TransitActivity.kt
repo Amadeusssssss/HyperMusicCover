@@ -145,7 +145,19 @@ private fun TransitPage(blur: Boolean, refreshKey: Int, onBack: () -> Unit) {
                             ModuleBridge.setTransit(context, it)
                         })
                     FoldUnder(enabled && module.transit, settled = enabled) {
-                        ShowcaseRow()
+                        Column {
+                            SwitchPreference(
+                                title = stringResource(R.string.transit_wait_cd_title),
+                                summary = stringResource(R.string.transit_wait_cd_summary),
+                                checked = module.transitWaitCd,
+                                enabled = enabled,
+                                onCheckedChange = {
+                                    module = module.copy(transitWaitCd = it)
+                                    ModuleBridge.setTransitWaitCd(context, it)
+                                },
+                            )
+                            ShowcaseRow()
+                        }
                     }
                 }
             }

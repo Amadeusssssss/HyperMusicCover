@@ -202,6 +202,8 @@ object ModuleBridge {
         val fpAvoid: Int = SettingSpec.FP_AVOID.defInt,
         /** 「高德公交地铁」: the trip's island and lock screen page (Settings.TRANSIT). */
         val transit: Boolean = SettingSpec.TRANSIT.defBool,
+        /** Countdown in waiting capsule (Settings.TRANSIT_WAIT_CD). */
+        val transitWaitCd: Boolean = SettingSpec.TRANSIT_WAIT_CD.defBool,
         /** 取餐码: a 微信 order page's pickup code on the island (Settings.PICKUP). */
         val pickup: Boolean = SettingSpec.PICKUP.defBool,
         /**
@@ -674,6 +676,11 @@ object ModuleBridge {
     fun setTransit(context: Context, on: Boolean) =
         setting(context, SettingSpec.TRANSIT, on) {
             send(context, "transitcfg") { putExtra("on", on) }
+        }
+
+    fun setTransitWaitCd(context: Context, on: Boolean) =
+        setting(context, SettingSpec.TRANSIT_WAIT_CD, on) {
+            send(context, "transitwaitcd") { putExtra("on", on) }
         }
 
     /** 取餐码. SystemUI reads the page and posts the island itself. */
@@ -1217,6 +1224,7 @@ object ModuleBridge {
             superlyricInstalled = b.getBoolean("superlyric", false),
             fpAvoid = b.int(SettingSpec.FP_AVOID),
             transit = b.bool(SettingSpec.TRANSIT),
+            transitWaitCd = b.bool(SettingSpec.TRANSIT_WAIT_CD),
             fpQuick = b.getString("fpquick") ?: "{}",
             fpQuickSystem = b.getBoolean("fpquicksys", true),
             fpQuickOk = b.getBoolean("fpquickok", false),

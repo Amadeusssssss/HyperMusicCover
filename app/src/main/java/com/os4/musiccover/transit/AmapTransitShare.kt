@@ -248,9 +248,10 @@ internal object AmapTransitShare {
             val at = milestones.legAt
             val inRange = at in 0 until caps.length()
             val isWalkLeg = inRange && walking(caps, at)
+            val isTransferWalk = lastStatus == AmapTransitCard.ARRIVE_TRANSFER_STATION
             val isArrivalExit = lastStatus == AmapTransitCard.ARRIVE_LINE_DESTINATION ||
                 lastStatus == AmapTransitCard.ARRIVE_FINAL_DESTINATION
-            if (!isWalkLeg && !isArrivalExit) {
+            if (!isWalkLeg && !isTransferWalk && !isArrivalExit) {
                 Xp.log(TAG + "walk button, but leg $at is not a walk (status=$lastStatus)")
                 return@post
             }
@@ -258,8 +259,13 @@ internal object AmapTransitShare {
             var name = ""
             var lat: Double? = null
             var lng: Double? = null
-            if (isWalkLeg && at + 1 < caps.length() && !walking(caps, at + 1)) {
-                val seg = plan?.optJSONArray("segmentlist")?.optJSONObject(rideNumber(caps, at + 1))
+            val nextRide = if (isWalkLeg || isTransferWalk) {
+                var k = at + 1
+                while (k < caps.length() && walking(caps, k)) k++
+                if (k < caps.length()) k else -1
+            } else -1
+            if (nextRide >= 0) {
+                val seg = plan?.optJSONArray("segmentlist")?.optJSONObject(rideNumber(caps, nextRide))
                 name = seg?.optJSONObject("on_station")?.optString("name")?.trim().orEmpty()
                 val c = seg?.optJSONObject("inport")?.optJSONObject("coord")
                     ?: seg?.optJSONObject("driver_coord_list")?.optJSONObject("start")
@@ -780,6 +786,17 @@ internal object AmapTransitShare {
             val ctx = AmapImmerse.context() ?: return@post
             if (!on) show(ctx, null)
             else lastSent?.let { show(ctx, it) }
+        }
+    }
+
+    /** Toggles whether waiting capsules show countdown minutes vs split direction. */
+    fun setWaitCountdown(on: Boolean) {
+        worker.post {
+            if (AmapTransitFocus.waitCountdownInPill == on) return@post
+            AmapTransitFocus.waitCountdownInPill = on
+            Xp.log(TAG + "wait capsule countdown " + (if (on) "on" else "off"))
+            val ctx = AmapImmerse.context() ?: return@post
+            if (enabled) lastSent?.let { show(ctx, it) }
         }
     }
 

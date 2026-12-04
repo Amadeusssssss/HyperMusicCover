@@ -250,6 +250,8 @@
 
     <!-- The bus and subway trip's page, which the features page opens: one switch. -->
     <string name="transit_enabled">地铁行程上岛</string>
+    <string name="transit_wait_cd_title">候车胶囊显示倒计时</string>
+    <string name="transit_wait_cd_summary">开启时左侧显示几分；关闭时拆分方向显示</string>
     <string name="transit_showcase_title">全流程上岛演示</string>
     <string name="transit_showcase_summary">逐步测试公交、地铁与换乘的全部状态</string>
     <string name="transit_showcase_progress">第 %1$d/%2$d 步 · %3$s</string>

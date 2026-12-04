@@ -17,6 +17,7 @@ import com.os4.musiccover.BuildConfig
 import com.os4.musiccover.R
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -35,6 +36,9 @@ internal object AmapTransitFocus {
     private const val INK_LIGHT_BG = 0xff11141a.toInt()
     private const val WARN_DARK = 0xffffb454.toInt()
     private const val WARN_LIGHT = 0xffc96a00.toInt()
+
+    /** Whether waiting collapsed capsules show condensed countdown («7分») or split direction. */
+    @Volatile var waitCountdownInPill: Boolean = true
 
     /**
      * Small LRU cache for static/semi-static badges, pills, glyphs, and CTA buttons. Lazy so the
@@ -429,6 +433,14 @@ internal object AmapTransitFocus {
         )
     }
 
+    private fun shortWaitPill(cd: Countdown): String {
+        if (cd.warn1) return "停运"
+        Regex("(\\d+)\\s*分钟").find(cd.text1)?.groupValues?.get(1)?.let { return "${it}分" }
+        if (cd.text1.contains("进站")) return "进站"
+        if (cd.text1.contains("到站")) return "到站"
+        return "候车"
+    }
+
     private fun buildWaiting(trip: AmapTransitCard.Trip, card: AmapTransitCard.Card, eta: String): Model {
         val cur = trip.current ?: return Model(title = card.primary)
         val isBus = AmapTransitCard.bus(cur.type)
@@ -440,9 +452,14 @@ internal object AmapTransitFocus {
         val cd = countdownFor(cur, compact = false)
         val door = if (!isBus) cleanDoorTip(cur.carriageTip) else ""
 
-        // Off-hours capsule shows direction on left and 「已停运」 on right; normal shows direction on right.
-        val pillLeftText = if (cd.warn1) dir else ""
-        val pillRightText = if (cd.warn1) "已停运" else dir
+        val (pillLeftText, pillRightText) = when {
+            cd.warn1 -> "停运" to dir
+            waitCountdownInPill -> shortWaitPill(cd) to dir
+            else -> {
+                val bareDir = dir.removePrefix("往").trim().ifEmpty { dir }
+                "方向" to bareDir
+            }
+        }
 
         // Line 3: countdown + optional door tip (subway) or stops left / interval (bus)
         val subIcon2 = if (door.isNotEmpty()) Glyph.DOOR else cd.icon2
@@ -629,10 +646,11 @@ internal object AmapTransitFocus {
                 iconBus = targetBus,
                 prefix = "换乘进站",
                 title = nextStation,
-                eta = compactEtaIfNeeded(eta, 4 + nextStation.length),
+                eta = "",
                 contentPre = dir,
                 subIcon1 = if (subWalk.isNotEmpty()) Glyph.WALK else Glyph.NONE,
                 subText1 = subWalk,
+                actionButton = "步行导航",
                 track = track,
             )
         } else {
@@ -672,7 +690,7 @@ internal object AmapTransitFocus {
         val hasExitWalk = endLen > 0 && dest.isNotEmpty()
 
         val (pillChip, pillChipBus, pillLeftText) = if (!isBus && exit.isNotEmpty()) {
-            Triple(exit, false, "")
+            Triple(exit, false, "出站")
         } else {
             Triple(chip, isBus, "到站")
         }
@@ -1260,22 +1278,37 @@ internal object AmapTransitFocus {
             accStops += seg.stops
         }
 
-        // Transfer junction markers
+        // Transfer junction markers (highlight the active junction when track.atTransfer)
+        var activeJunction = -1
+        if (track.atTransfer && placed.size > 1) {
+            var cum = 0f
+            var bestDist = Float.MAX_VALUE
+            for (i in 0 until placed.size - 1) {
+                cum += placed[i].seg.stops
+                val dist = abs(track.doneStops - cum)
+                if (dist < bestDist) {
+                    bestDist = dist
+                    activeJunction = i
+                }
+            }
+        }
         for (i in 0 until placed.size - 1) {
             val tx = placed[i].left + placed[i].width + gap / 2f
-            drawTransferMarker(c, tx, barMidY, 7.5f * d, dark, d)
+            if (track.atTransfer && i == activeJunction) {
+                p.style = Paint.Style.FILL
+                p.color = withAlpha(placed[i + 1].seg.color, 0.28f)
+                c.drawCircle(tx, barMidY, 11.5f * d, p)
+                drawTransferMarker(c, tx, barMidY, 8f * d, dark, d)
+            } else {
+                drawTransferMarker(c, tx, barMidY, 7.5f * d, dark, d)
+            }
         }
 
         // End flag marker at far right
         drawEndFlag(c, w - padX - 8f * d, barMidY, 8f * d, dark, d)
 
-        // Vehicle thumb or transfer focus halo
-        if (track.atTransfer) {
-            p.style = Paint.Style.FILL
-            p.color = withAlpha(activeSeg.color, 0.28f)
-            c.drawCircle(thumbX, barMidY, 11.5f * d, p)
-            drawTransferMarker(c, thumbX, barMidY, 8f * d, dark, d)
-        } else {
+        // Vehicle thumb (only when not standing at a transfer junction)
+        if (!track.atTransfer) {
             val vehicleW = (if (activeSeg.isBus) 44f else 50f) * d
             val clampedX = thumbX.coerceIn(vehicleW / 2f + 2f * d, w - vehicleW / 2f - 18f * d)
             if (activeSeg.isBus) drawFlatBus(c, clampedX, 1f * d, activeSeg.color, d)
