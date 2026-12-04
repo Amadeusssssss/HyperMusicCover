@@ -316,12 +316,11 @@ class AmapTransitFocusTest {
 
     @Test
     fun earlyProgressOnMultiStopLegDoesNotShowSoonAlight() {
-        val tripJson = JSONObject(AmapTransitShowcase.steps[10].entity).apply {
+        val tripJson = JSONObject(AmapTransitShowcase.steps[5].entity).apply {
             put("status", AmapTransitCard.NEXT_DESTINATION)
             put("exitName", "西湖方向")
             put("legPercent", 0.06)
-            val legs = getJSONArray("navi")
-            legs.getJSONObject(1).put("remainStations", 1)
+            getJSONArray("naviInfo").getJSONObject(3).put("remainStations", 1)
         }
         val trip = AmapTransitCard.Trip.parse(tripJson)
         val card = AmapTransitCard.of(trip)!!
@@ -329,5 +328,24 @@ class AmapTransitFocusTest {
         assertNotEquals("即将下车", model.prefix)
         assertFalse(model.contentPre.contains("西湖方向"))
         assertFalse(model.contentPre.contains("出站"))
+    }
+
+    @Test
+    fun subwayStopCountPrefersCardSentenceOverOffByOneRemainStations() {
+        assertEquals(2, AmapTransitMilestones.resolveRemain(
+            bus = false, total = 3, cardCount = 1, liveCount = -1,
+            said = 2, named = 2, pct = 0.60, believed = true, alreadyCounted = true))
+        assertEquals(1, AmapTransitMilestones.resolveRemain(
+            bus = false, total = 3, cardCount = 1, liveCount = 1,
+            said = 1, named = 1, pct = 0.72, believed = true, alreadyCounted = true))
+        assertEquals(0, AmapTransitMilestones.resolveRemain(
+            bus = false, total = 3, cardCount = 0, liveCount = 0,
+            said = -1, named = -1, pct = 0.98, believed = true, alreadyCounted = true))
+        assertEquals(3, AmapTransitMilestones.resolveRemain(
+            bus = false, total = 3, cardCount = 1, liveCount = -1,
+            said = -1, named = 3, pct = 0.05, believed = true, alreadyCounted = true))
+        assertEquals(2, AmapTransitMilestones.resolveRemain(
+            bus = true, total = 5, cardCount = 1, liveCount = 2,
+            said = 2, named = 2, pct = 0.60, believed = true, alreadyCounted = true))
     }
 }

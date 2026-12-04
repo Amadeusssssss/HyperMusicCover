@@ -547,36 +547,30 @@ internal object AmapTransitShare {
         // its stop count belongs to that leg only: on a walk it counts something else.
         val group = live?.optJSONObject("locationData")?.optInt("groupIndex", -1) ?: -1
         val where = if (group == at) live?.optJSONObject("arriveRemind") else null
-        val loc = if (c != null && index(c) == at) c.optJSONObject("location") else null
+        val sameCard = c != null && index(c) == at
+        val loc = if (sameCard) c!!.optJSONObject("location") else null
         val bus = !subway(caps, at, plan)
         val cardCount = loc?.optInt("remainStations", -1) ?: -1
         val liveCount = where?.optInt("remainStopNum", -1) ?: -1
-        val said = if (c == null) -1
+        val said = if (!sameCard) -1
             else Regex("(\\d+)\\s*站").find(AmapTransitEntity.sentence(c))?.groupValues?.get(1)?.toIntOrNull() ?: -1
         val cur = where?.optString("curStopName").orEmpty().replace(" ", "").trim()
         val seg = plan?.optJSONArray("segmentlist")?.optJSONObject(rideNumber(caps, at))
         val total = (seg?.optJSONArray("via_st_list")?.length() ?: -1) + 1
+        val named = byName(seg, cur)
+        val validSaid = if (said > 0 && (total <= 0 || said <= total)) said else -1
+        val validNamed = if (named > 0 && (total <= 0 || named <= total)) named else -1
         // The card's count believed only once 高德 has shown it is about this ride ([countLeg]).
         if (firstCountLeg != at) {
             firstCountLeg = at
             firstCount = cardCount
         } else if (cardCount != firstCount) countLeg = at
-        if (liveCount >= 0) countLeg = at
+        if (liveCount >= 0 || validSaid > 0 || validNamed > 0) countLeg = at
         val believed = countLeg == at || total <= 0
-        // A bus counts its own stops more finely than the card; a subway's card is its own count.
-        // Not yet believed, the ride is all ahead of it, as the plan has it.
-        val counted = if (believed) listOf(if (bus) liveCount else cardCount, cardCount, liveCount, said)
-            .firstOrNull { it >= 0 } else total
-        // No count at all: 0 only once the ride has been counted - seen first with none, it is the
-        // plan's whole ride rather than its end.
-        val named = byName(seg, cur)
         val pct = loc?.optDouble("persent", -1.0) ?: -1.0
-        var remain = counted ?: if (milestones.counted || total <= 0) 0 else total
-        val atStartByName = named >= total && total >= 3
-        val atStartByPct = total >= 3 && pct in 0.0..0.30
-        if (remain <= 1 && (atStartByName || atStartByPct)) {
-            remain = if (named > 1) named else total
-        }
+        val remain = AmapTransitMilestones.resolveRemain(
+            bus, total, cardCount, liveCount, said, named, pct, believed, milestones.counted,
+        )
         // Every count 高德 gives, and the one its stop name implies (named), once per change: the
         // island ran a stop ahead early in a subway ride (user, 10-13) - which count moved first.
         val heard = "card=$cardCount live=$liveCount said=$said cur=$cur named=$named" +
