@@ -639,7 +639,7 @@ internal object AmapTransitFocus {
 
         return Model(
             pillIconKind = PillIconKind.CHIP,
-            pillLeftChip = chip,
+            pillLeftChip = badgeMain,
             pillLeftChipColor = color,
             pillLeftChipBus = isBus,
             pillLeftText = pillLeftText,
@@ -838,7 +838,7 @@ internal object AmapTransitFocus {
         return if (outOfStation && nextStation.isNotEmpty()) {
             Model(
                 pillIconKind = PillIconKind.CHIP,
-                pillLeftChip = chip,
+                pillLeftChip = badgeMain,
                 pillLeftChipColor = color,
                 pillLeftChipBus = targetBus,
                 pillLeftText = "请换乘",
@@ -861,7 +861,7 @@ internal object AmapTransitFocus {
             val right = pillDirection(dir).ifEmpty { stop }
             Model(
                 pillIconKind = PillIconKind.CHIP,
-                pillLeftChip = chip,
+                pillLeftChip = badgeMain,
                 pillLeftChipColor = color,
                 pillLeftChipBus = targetBus,
                 pillLeftText = "请换乘",
