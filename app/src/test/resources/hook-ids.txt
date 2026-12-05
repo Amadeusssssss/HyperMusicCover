@@ -20,7 +20,11 @@ amap.share*
 amap.share.biz_begin
 amap.share.biz_begin_with_data
 amap.share.biz_end
+amap.share.biz_end_with_session_id
+amap.share.send_lock_screen_message
 amap.share.send_message
+amap.share.send_message_with_session_id
+amap.share.send_notify
 amap.transit.cancel
 amap.transit.new_intent
 amap.transit.notify

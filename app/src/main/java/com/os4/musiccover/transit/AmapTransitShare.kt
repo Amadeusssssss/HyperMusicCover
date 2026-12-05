@@ -173,22 +173,31 @@ internal object AmapTransitShare {
         AmapOppoBridge.handle(cl)
         try {
             val module = Xp.findClass(WEARABLE, cl)
-            for (name in arrayOf("bizBegin", "bizBeginWithData", "bizEnd", "sendMessage")) {
+            val methods = arrayOf(
+                "bizBegin", "bizBeginWithData", "bizEnd", "sendMessage",
+                "sendMessageWithSessionId", "bizEndWithSessionId", "sendLockScreenMessage", "sendNotify",
+            )
+            for (name in methods) {
                 try {
                     Xp.hookAll("amap.share." + Xp.slug(name), module, name) { chain ->
                         val a = chain.args
                         val biz = a.firstOrNull { it is Int } as Int?
-                        val text = a.firstOrNull { it is String } as String?
-                        // The trip's own channels only: walking navigation's 101 every second
-                        // would push them out of the log.
-                        if (biz == RIDE_BIZ || biz == LIVE_BIZ) Ledger.record(name, biz, text)
+                        val strings = a.filterIsInstance<String>()
+                        val (extra, text) = when (name) {
+                            "sendMessageWithSessionId" -> strings.getOrNull(0) to strings.getOrNull(1)
+                            "sendNotify" -> strings.getOrNull(0) to (strings.getOrNull(1) ?: strings.getOrNull(0))
+                            "sendLockScreenMessage" -> a.getOrNull(0)?.toString() to strings.lastOrNull()
+                            else -> null to strings.firstOrNull()
+                        }
+                        Ledger.record(name, biz, text, extra)
                         if (name == "sendMessage") {
                             if (text != null && (biz == RIDE_BIZ || biz == LIVE_BIZ)) {
                                 worker.post { if (!simulating) take(biz, text) }
                             } else if (text != null && biz == WALK_BIZ) {
                                 worker.post { if (!simulating) walkNavi(text) }
                             }
-                        } else if (biz == RIDE_BIZ) {
+                        } else if (biz == RIDE_BIZ &&
+                            (name == "bizBegin" || name == "bizBeginWithData" || name == "bizEnd")) {
                             val closed = name == "bizEnd"
                             worker.post { if (!simulating) channel(closed) }
                         }
@@ -912,6 +921,9 @@ internal object AmapTransitShare {
             "slow" -> worker.post { milestones.scale = 1.0 }
             "sim" -> worker.post { simulate() }
             "exited" -> worker.post { exited(json.ifEmpty { "probe" }) }
+            "dump" -> return Ledger.dumpToFile(AmapImmerse.context())
+            "clear" -> return Ledger.clear()
+            "stats" -> return "frames=${Ledger.frameCount()} plans=${Ledger.pinnedPlanCount()}"
         }
         return describe()
     }
@@ -1039,6 +1051,7 @@ internal object AmapTransitShare {
         when {
             o.has("cardData") -> take(RIDE_BIZ, json)
             o.has("datas") -> take(LIVE_BIZ, json)
+            o.has("message") -> walkNavi(json)
             else -> Xp.log(TAG + "raw: neither a card nor a live payload")
         }
     }
@@ -1057,6 +1070,7 @@ internal object AmapTransitShare {
             .append(" walkNavi=").append(walkNaviUp())
             .append(" near=").append(nearLeg)
             .append(" live=").append(lastSent != null)
+            .append(" frames=").append(Ledger.frameCount())
         sb.append('\n').append(AmapTransitIsland.describe())
         sb.append('\n').append(AmapOppoBridge.describe())
         val caps = capsules
@@ -1093,23 +1107,95 @@ internal object AmapTransitShare {
         private const val MAX_KINDS = 16
         private const val MAX_CHARS = 8000
         private const val MAX_EVENTS = 90
+        private const val MAX_FRAMES = 400
+        private const val MAX_PLANS = 4
         private val startAt = SystemClock.uptimeMillis()
         private val kinds = LinkedHashMap<String, String>()
         private val events = ArrayList<String>()
+        private val frames = ArrayDeque<String>()
+        private val pinnedPlans = ArrayDeque<String>()
+        private var lastFrameSig = ""
 
-        fun record(name: String, biz: Int?, text: String?) {
+        fun record(name: String, biz: Int?, text: String?, extra: String? = null) {
             val at = (SystemClock.uptimeMillis() - startAt) / 1000.0
             val key = "$biz $name " + shape(text)
             synchronized(this) {
-                if (text != null && text.length > 2) {
-                    kinds.remove(key)
-                    val cut = if (text.length > MAX_CHARS) text.take(MAX_CHARS) + "…(+" +
-                        (text.length - MAX_CHARS) + ")" else text
-                    kinds[key] = String.format("%.1fs %dB %s", at, text.length, cut)
-                    while (kinds.size > MAX_KINDS) kinds.remove(kinds.keys.first())
+                if (biz != WALK_BIZ || name != "sendMessage") {
+                    if (text != null && text.length > 2) {
+                        kinds.remove(key)
+                        val cut = if (text.length > MAX_CHARS) text.take(MAX_CHARS) + "…(+" +
+                            (text.length - MAX_CHARS) + ")" else text
+                        kinds[key] = String.format("%.1fs %dB %s", at, text.length, cut)
+                        while (kinds.size > MAX_KINDS) kinds.remove(kinds.keys.first())
+                    }
+                    events.add(String.format("%.1fs %s %dB", at, key, text?.length ?: 0))
+                    while (events.size > MAX_EVENTS) events.removeAt(0)
                 }
-                events.add(String.format("%.1fs %s %dB", at, key, text?.length ?: 0))
-                while (events.size > MAX_EVENTS) events.removeAt(0)
+
+                val sig = "$name|${biz ?: -1}|${extra.orEmpty()}|${text.orEmpty()}"
+                if (sig != lastFrameSig) {
+                    lastFrameSig = sig
+                    val frameObj = JSONObject()
+                        .put("t", kotlin.math.round(at * 1000.0) / 1000.0)
+                        .put("epochMs", System.currentTimeMillis())
+                        .put("method", name)
+                        .put("biz", biz ?: -1)
+                        .put("len", text?.length ?: 0)
+                    if (extra != null) frameObj.put("extra", extra)
+                    if (text != null) frameObj.put("payload", text)
+                    val line = frameObj.toString()
+                    frames.addLast(line)
+                    while (frames.size > MAX_FRAMES) frames.removeFirst()
+                    if (biz == LIVE_BIZ && text != null && isPlanPayload(text)) {
+                        pinnedPlans.remove(line)
+                        pinnedPlans.addLast(line)
+                        while (pinnedPlans.size > MAX_PLANS) pinnedPlans.removeFirst()
+                    }
+                }
+            }
+        }
+
+        private fun isPlanPayload(text: String): Boolean {
+            if (!text.contains("datas")) return false
+            return runCatching {
+                val datas = array(JSONObject(text).opt("datas")) ?: return false
+                for (i in 0 until datas.length()) {
+                    if (datas.optJSONObject(i)?.optInt("type", -1) == PLAN_TYPE) return true
+                }
+                false
+            }.getOrDefault(false)
+        }
+
+        fun frameCount(): Int = synchronized(this) { frames.size }
+
+        fun pinnedPlanCount(): Int = synchronized(this) { pinnedPlans.size }
+
+        fun clear(): String = synchronized(this) {
+            kinds.clear()
+            events.clear()
+            frames.clear()
+            pinnedPlans.clear()
+            lastFrameSig = ""
+            "ledger cleared"
+        }
+
+        fun dumpToFile(ctx: android.content.Context?): String {
+            if (ctx == null) return "dump|err|no context"
+            val lines = synchronized(this) {
+                val out = ArrayList<String>(pinnedPlans.size + frames.size)
+                val frameSet = HashSet<String>(frames.size)
+                for (f in frames) frameSet.add(f)
+                for (p in pinnedPlans) if (!frameSet.contains(p)) out.add(p)
+                out.addAll(frames)
+                out
+            }
+            return try {
+                val dir = ctx.externalCacheDir ?: ctx.cacheDir
+                val file = java.io.File(dir, "mc_transit_capture.jsonl")
+                file.writeText(lines.joinToString("\n"), Charsets.UTF_8)
+                "dump|ok|${file.absolutePath}|${lines.size}|${file.length()}"
+            } catch (t: Throwable) {
+                "dump|err|" + (t.message ?: t.javaClass.simpleName)
             }
         }
 
