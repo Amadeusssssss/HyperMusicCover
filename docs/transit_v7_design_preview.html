@@ -191,14 +191,9 @@
   }
   .pill-chip {
     display: inline-flex; align-items: center; justify-content: center;
-    height: 20px; min-width: 22px; padding: 0 6px; border-radius: 6px;
+    height: 20px; min-width: 20px; padding: 0;
     font-size: 11.5px; font-weight: 700; line-height: 1; white-space: nowrap; flex-shrink: 0;
-    position: relative; overflow: hidden;
-  }
-  /* B2-2 胶囊标：数字垂直居中于上方净区 (20px - 2.5px = 17.5px) */
-  .pill-chip.is-bus { background: #edf2fa; color: #14223d; padding-bottom: 2.5px; }
-  .pill-chip.is-bus::after {
-    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2.5px; background: var(--bus-band);
+    position: relative;
   }
   .pill-icon-circle {
     width: 20px; height: 20px; border-radius: 50%;
@@ -218,17 +213,16 @@
   }
   .top-row { display: flex; align-items: center; }
   .badge-48 {
-    width: 48px; height: 48px; border-radius: 13px; margin-right: 12px; flex-shrink: 0;
+    width: 48px; height: 48px; margin-right: 12px; flex-shrink: 0;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     font-weight: 800; line-height: 1.05; user-select: none;
-    position: relative; overflow: hidden;
+    position: relative;
   }
   .badge-48.is-circle { border-radius: 50%; }
-  /* B2-2 展开 48dp 公交标：数字垂直居中于上方净区 (48px - 5.5px = 42.5px) */
-  .badge-48.is-bus { background: var(--bus-bg); color: var(--bus-fg); padding-bottom: 5.5px; }
-  .badge-48.is-bus::after {
-    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5.5px; background: var(--bus-band);
+  .badge-48 .b-content {
+    position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
   }
+  .badge-48.is-bus .b-content { padding-bottom: 2.5px; }
   .badge-48 .b-main { font-size: 18px; letter-spacing: -0.4px; font-variant-numeric: tabular-nums; }
   .badge-48 .b-main.compact { font-size: 15px; }
   .badge-48 .b-sub { font-size: 10px; font-weight: 700; margin-top: 1px; opacity: 0.9; }
@@ -246,13 +240,9 @@
   }
   .line2-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .inline-pill {
-    display: inline-flex; align-items: center; height: 18px; padding: 0 6px;
-    border-radius: 5px; font-size: 11px; font-weight: 700; white-space: nowrap; flex-shrink: 0;
-    position: relative; overflow: hidden;
-  }
-  .inline-pill.is-bus { background: var(--bus-bg); color: var(--bus-fg); padding-bottom: 2.2px; }
-  .inline-pill.is-bus::after {
-    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2.2px; background: var(--bus-band);
+    display: inline-flex; align-items: center; justify-content: center; height: 18px;
+    font-size: 11px; font-weight: 700; white-space: nowrap; flex-shrink: 0;
+    position: relative;
   }
 
   .line3 {
@@ -613,7 +603,7 @@ function svgIcon(type, color = "#FFFFFF", size = 14) {
   const s = `width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"`;
   switch (type) {
     case "walk":
-      return `<svg ${s}><circle cx="13" cy="4.5" r="2"/><path d="M10 21l2.2-5.5L14.5 18v3"/><path d="M8.5 13l2-4.5 3.5 1.5 2.5 3"/><path d="M7 10.5l3-2"/></svg>`;
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}" stroke="none"><path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7z"/></svg>`;
     case "turn-left":
       return `<svg ${s}><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5V20"/></svg>`;
     case "metro":
@@ -621,9 +611,9 @@ function svgIcon(type, color = "#FFFFFF", size = 14) {
     case "exit":
       return `<svg ${s}><path d="M10 20H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4"/><polyline points="16.5 16.5 21 12 16.5 7.5"/><line x1="21" y1="12" x2="9.5" y2="12"/></svg>`;
     case "flag":
-      return `<svg ${s}><path d="M7 20V4.5"/><path d="M7 4.5h11l-2.3 3.8L18 12H7" fill="${color}" fill-opacity="0.28"/></svg>`;
+      return `<svg ${s}><path d="M7 20V4.5"/><path d="M7 4.5h11l-2.3 3.8L18 12H7" fill="${color}"/></svg>`;
     case "alert":
-      return `<svg ${s}><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>`;
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" fill="${color}"/><rect x="10.9" y="8.8" width="2.2" height="6.2" rx="1.1" fill="#FFFFFF"/><circle cx="12" cy="17.6" r="1.25" fill="#FFFFFF"/></svg>`;
     default:
       return "";
   }
@@ -671,16 +661,85 @@ function renderTrack(track) {
   return `<div class="track-box">${svg}</div>`;
 }
 
+// 小米 MIUIX / Figma 标准三段式 G2 连续圆角（入弯三次贝塞尔 + 中心圆弧 A + 出弯三次贝塞尔）
+let _clipSeq = 0;
+const _measureCtx = document.createElement("canvas").getContext("2d");
+function measureChipWidth(text, h, padX, fontPx) {
+  _measureCtx.font = `700 ${fontPx}px "MiSans","PingFang SC",system-ui,sans-serif`;
+  return Math.max(h, Math.ceil(_measureCtx.measureText(text).width + padX * 2));
+}
+function g2CornerSvgPath(w, h, r, s = 0.6) {
+  const maxR = Math.min(w, h) / 2;
+  const rr = Math.min(r, maxR);
+  // 完美正圆（如 20x20 单数字胶囊）
+  if (Math.abs(w - h) < 0.5 && rr >= maxR - 0.5) {
+    const cx = w / 2, cy = h / 2;
+    return `M ${cx} 0 A ${cx} ${cy} 0 1 1 ${cx} ${h} A ${cx} ${cy} 0 1 1 ${cx} 0 Z`;
+  }
+  // 确保平滑延伸 p 不超过半边长
+  const p = Math.min(rr * (1 + s), maxR);
+  const effS = rr > 0 ? Math.max(0, Math.min(s, p / rr - 1)) : 0;
+  if (effS <= 0.02) {
+    return `M ${rr} 0 L ${w - rr} 0 A ${rr} ${rr} 0 0 1 ${w} ${rr} L ${w} ${h - rr} A ${rr} ${rr} 0 0 1 ${w - rr} ${h} L ${rr} ${h} A ${rr} ${rr} 0 0 1 0 ${h - rr} L 0 ${rr} A ${rr} ${rr} 0 0 1 ${rr} 0 Z`;
+  }
+  const alpha = ((90 * effS) / 2) * (Math.PI / 180);
+  const sinA = Math.sin(alpha), cosA = Math.cos(alpha);
+  const dx1 = rr * (1 - sinA);
+  const dy1 = rr * (1 - cosA);
+  const l2 = rr * Math.tan(alpha / 2);
+  const c2xOff = dx1 + l2 * cosA; // C2 到角顶点的水平距离（且 y=0 处精确相切）
+  const c1xOff = p - (p - c2xOff) * 0.45;
+  return [
+    `M ${p} 0`,
+    `L ${w - p} 0`,
+    `C ${w - c1xOff} 0 ${w - c2xOff} 0 ${w - dx1} ${dy1}`,
+    `A ${rr} ${rr} 0 0 1 ${w - dy1} ${dx1}`,
+    `C ${w} ${c2xOff} ${w} ${c1xOff} ${w} ${p}`,
+    `L ${w} ${h - p}`,
+    `C ${w} ${h - c1xOff} ${w} ${h - c2xOff} ${w - dy1} ${h - dx1}`,
+    `A ${rr} ${rr} 0 0 1 ${w - dx1} ${h - dy1}`,
+    `C ${w - c2xOff} ${h} ${w - c1xOff} ${h} ${w - p} ${h}`,
+    `L ${p} ${h}`,
+    `C ${c1xOff} ${h} ${c2xOff} ${h} ${dx1} ${h - dy1}`,
+    `A ${rr} ${rr} 0 0 1 ${dy1} ${h - dx1}`,
+    `C 0 ${h - c2xOff} 0 ${h - c1xOff} 0 ${h - p}`,
+    `L 0 ${p}`,
+    `C 0 ${c1xOff} 0 ${c2xOff} ${dy1} ${dx1}`,
+    `A ${rr} ${rr} 0 0 1 ${dx1} ${dy1}`,
+    `C ${c2xOff} 0 ${c1xOff} 0 ${p} 0`,
+    `Z`
+  ].join(" ");
+}
+function squircleSvg(w, h, r, bg, isBus, bandH, text, fg, fontPx, textOffsetY, s = 0.6) {
+  const id = `sq_${++_clipSeq}`;
+  const path = g2CornerSvgPath(w, h, r, s);
+  const busFill = bg || "var(--bus-bg)";
+  const band = isBus ? `<rect x="0" y="${h - bandH}" width="${w}" height="${bandH}" fill="var(--bus-band)"/>` : "";
+  const ty = (h / 2) - textOffsetY;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" style="display:block">
+    <defs><clipPath id="${id}"><path d="${path}"/></clipPath></defs>
+    <g clip-path="url(#${id})">
+      <rect x="0" y="0" width="${w}" height="${h}" fill="${busFill}"/>
+      ${band}
+    </g>
+    ${text ? `<text x="${w / 2}" y="${ty}" text-anchor="middle" dominant-baseline="central" font-size="${fontPx}" font-weight="700" fill="${fg}">${text}</text>` : ""}
+  </svg>`;
+}
+
 function renderPill(p) {
   let leftPart = "";
   if (p.chip) {
+    const w = measureChipWidth(p.chip.text, 20, 6.5, 11.5);
+    const chipR = w <= 21 ? 10 : 7.8;
     if (p.chip.isBus) {
-      leftPart += `<span class="pill-chip is-bus">${p.chip.text}</span>`;
+      leftPart += `<span class="pill-chip">${squircleSvg(w, 20, chipR, "#edf2fa", true, 3.8, p.chip.text, "#14223d", 11.5, 1.3, 0.6)}</span>`;
     } else {
-      leftPart += `<span class="pill-chip" style="background:${p.chip.bg};color:${p.chip.fg || '#fff'}">${p.chip.text}</span>`;
+      leftPart += `<span class="pill-chip">${squircleSvg(w, 20, chipR, p.chip.bg, false, 0, p.chip.text, p.chip.fg || "#fff", 11.5, 0, 0.6)}</span>`;
     }
+  } else if (p.iconType === "alert") {
+    leftPart += `<span class="pill-icon-circle" style="background:transparent">${svgIcon("alert", p.iconBg || "#FF8A00", 20)}</span>`;
   } else if (p.iconType) {
-    leftPart += `<span class="pill-icon-circle" style="background:${p.iconBg}">${svgIcon(p.iconType, "#fff", 12)}</span>`;
+    leftPart += `<span class="pill-icon-circle" style="background:${p.iconBg}">${svgIcon(p.iconType, "#fff", 14)}</span>`;
   }
   leftPart += `<span class="pill-text">${p.leftText}</span>`;
 
@@ -695,24 +754,28 @@ function renderPill(p) {
 
 function renderBadge(b) {
   if (b.kind === "line") {
-    if (b.isBus) {
-      const mainCls = b.main.length >= 3 ? "b-main compact" : "b-main";
-      return `<div class="badge-48 is-bus"><span class="${mainCls}">${b.main}</span></div>`;
-    }
-    const style = `background:${b.bg};color:${b.fg || '#fff'}`;
+    const bgSvg = b.isBus
+      ? squircleSvg(48, 48, 13, "var(--bus-bg)", true, 5.5, "", "", 0, 0, 0.6)
+      : squircleSvg(48, 48, 13, b.bg, false, 0, "", "", 0, 0, 0.6);
+    const cls = b.isBus ? "badge-48 is-bus" : "badge-48";
+    const fg = b.isBus ? "var(--bus-fg)" : (b.fg || "#fff");
     const mainCls = b.main.length >= 3 ? "b-main compact" : "b-main";
-    const subHtml = b.sub ? `<span class="b-sub">${b.sub}</span>` : "";
-    return `<div class="badge-48" style="${style}"><span class="${mainCls}">${b.main}</span>${subHtml}</div>`;
+    const subHtml = (!b.isBus && b.sub) ? `<span class="b-sub">${b.sub}</span>` : "";
+    return `<div class="${cls}" style="color:${fg}"><div style="position:absolute;inset:0">${bgSvg}</div><div class="b-content"><span class="${mainCls}">${b.main}</span>${subHtml}</div></div>`;
   }
-  return `<div class="badge-48 is-circle" style="background:${b.bg}">${svgIcon(b.kind, "#FFFFFF", 24)}</div>`;
+  if (b.kind === "alert") {
+    return `<div class="badge-48" style="background:transparent">${svgIcon("alert", b.bg || "#FF8A00", 44)}</div>`;
+  }
+  return `<div class="badge-48 is-circle" style="background:${b.bg}">${svgIcon(b.kind, "#FFFFFF", 28)}</div>`;
 }
 
 function renderInlinePill(pill) {
   if (!pill) return "";
+  const w = measureChipWidth(pill.text, 18, 6, 11);
   if (pill.isBus) {
-    return `<span class="inline-pill is-bus">${pill.text}</span>`;
+    return `<span class="inline-pill">${squircleSvg(w, 18, 6, "var(--bus-bg)", true, 2.2, pill.text, "var(--bus-fg)", 11, 0.8)}</span>`;
   }
-  return `<span class="inline-pill" style="background:${pill.bg};color:${pill.fg || '#fff'}">${pill.text}</span>`;
+  return `<span class="inline-pill">${squircleSvg(w, 18, 6, pill.bg, false, 0, pill.text, pill.fg || "#fff", 11, 0)}</span>`;
 }
 
 function renderMetaItems(items) {

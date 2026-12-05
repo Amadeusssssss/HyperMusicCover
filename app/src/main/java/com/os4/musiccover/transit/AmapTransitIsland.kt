@@ -162,8 +162,9 @@ internal object AmapTransitIsland {
     /** Whether the island up is the walking navigation's card: 高德's own walking island waits. */
     @Volatile private var naviShown = false
     @Volatile private var heldWalk = 0
-    /** 高德's last turn picture, from its own walking island. */
+    /** 高德's last turn picture, from its own walking island (capsule + large). */
     @Volatile private var turn: Icon? = null
+    @Volatile private var turnLarge: Icon? = null
     /** 高德 was brought up by the walk button and has not shown a page since. */
     @Volatile private var walkAsked = false
 
@@ -229,8 +230,10 @@ internal object AmapTransitIsland {
     @Suppress("DEPRECATION")
     private fun keepTurn(n: Notification) {
         val pics = n.extras?.getBundle("miui.focus.pics") ?: return
-        (pics.getParcelable(AMAP_TURN) as? Icon ?: pics.getParcelable(AMAP_TURN_LARGE) as? Icon)
-            ?.let { turn = it }
+        val small = pics.getParcelable(AMAP_TURN) as? Icon
+        val large = pics.getParcelable(AMAP_TURN_LARGE) as? Icon
+        (small ?: large)?.let { turn = it }
+        (large ?: small)?.let { turnLarge = it }
     }
 
     /** The trip's island for [entity] - none for null - and the kind of card it is. */
@@ -266,6 +269,8 @@ internal object AmapTransitIsland {
         if (!posted) return
         posted = false
         naviShown = false
+        turn = null
+        turnLarge = null
         lastStatus = null
         lastKey = null
         lastFingerprint = null
@@ -375,9 +380,15 @@ internal object AmapTransitIsland {
             walk || walkNavi -> AmapTransitFocus.cachedWalker(dp)
             else -> appIcon(ctx)
         }
+        val nativeTurnPill = if (walkNavi) turn else null
+        val nativeTurnCard = if (walkNavi) (turnLarge ?: turn) else null
         // Keep the line badge stable even under indoor weak GPS when our custom transit card is active.
         val main = when {
-            model != null -> Icon.createWithBitmap(icon)
+            model != null -> if (model.badgeKind == AmapTransitFocus.BadgeKind.TURN && nativeTurnCard != null) {
+                nativeTurnCard
+            } else {
+                Icon.createWithBitmap(icon)
+            }
             c.weakSignal -> Icon.createWithBitmap(weakSignal())
             walkNavi -> turn ?: Icon.createWithBitmap(icon)
             else -> Icon.createWithBitmap(icon)
@@ -395,7 +406,7 @@ internal object AmapTransitIsland {
                         AmapTransitFocus.cachedCircleIcon(AmapTransitFocus.BadgeKind.LINE, model.pillIconColor, 20f, 0, dp))
                     AmapTransitFocus.PillIconKind.BUS -> Icon.createWithBitmap(
                         AmapTransitFocus.cachedCircleIcon(AmapTransitFocus.BadgeKind.LINE, model.pillIconColor, 20f, 1, dp))
-                    AmapTransitFocus.PillIconKind.TURN -> Icon.createWithBitmap(
+                    AmapTransitFocus.PillIconKind.TURN -> nativeTurnPill ?: Icon.createWithBitmap(
                         AmapTransitFocus.cachedCircleIcon(AmapTransitFocus.BadgeKind.TURN, model.pillIconColor, 20f, model.pillTurnIcon, dp))
                     AmapTransitFocus.PillIconKind.EXIT -> Icon.createWithBitmap(
                         AmapTransitFocus.cachedCircleIcon(AmapTransitFocus.BadgeKind.EXIT, model.pillIconColor, 20f, 0, dp))
@@ -457,7 +468,7 @@ internal object AmapTransitIsland {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         // Attach dual-mode (day/night) custom focus card RemoteViews alongside template_v2 fallback.
         if (model != null) {
-            runCatching { AmapTransitFocus.buildCards(model, tap, walkPress) }
+            runCatching { AmapTransitFocus.buildCards(model, tap, walkPress, nativeTurnCard) }
                 .onSuccess { (day, night) ->
                     extras.putParcelable("miui.focus.rv", day)
                     extras.putParcelable("miui.focus.rvNight", night)

@@ -17,11 +17,15 @@ import com.os4.musiccover.BuildConfig
 import com.os4.musiccover.R
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.tan
 
 /**
  * Presentation model, dual-mode (day/night) RemoteViews builder, multi-segment proportional track
@@ -996,10 +1000,11 @@ internal object AmapTransitFocus {
         model: Model,
         openTap: PendingIntent,
         walkTap: PendingIntent?,
+        nativeTurnIcon: Icon? = null,
     ): Pair<RemoteViews, RemoteViews> {
         val d = Resources.getSystem().displayMetrics.density
-        return buildCard(model, openTap, walkTap, dark = false, d = d) to
-            buildCard(model, openTap, walkTap, dark = true, d = d)
+        return buildCard(model, openTap, walkTap, dark = false, d = d, nativeTurnIcon = nativeTurnIcon) to
+            buildCard(model, openTap, walkTap, dark = true, d = d, nativeTurnIcon = nativeTurnIcon)
     }
 
     private fun buildCard(
@@ -1008,6 +1013,7 @@ internal object AmapTransitFocus {
         walkTap: PendingIntent?,
         dark: Boolean,
         d: Float,
+        nativeTurnIcon: Icon? = null,
     ): RemoteViews {
         val rv = RemoteViews(BuildConfig.APPLICATION_ID, R.layout.mc_transit_focus)
         val primaryInk = if (dark) INK_DARK_BG else INK_LIGHT_BG
@@ -1021,12 +1027,16 @@ internal object AmapTransitFocus {
         rv.setOnClickPendingIntent(R.id.mc_transit_focus_root, openTap)
 
         // 1. Left 48dp icon
-        val leftBmp = if (m.badgeKind == BadgeKind.LINE) {
-            cachedBadge(m.iconMain, m.iconSub, m.iconColor, m.iconBus, dark, d)
+        if (m.badgeKind == BadgeKind.TURN && nativeTurnIcon != null) {
+            rv.setImageViewIcon(R.id.mc_tf_icon, nativeTurnIcon)
         } else {
-            cachedCircleIcon(m.badgeKind, m.iconColor, 48f, m.turnIcon, d)
+            val leftBmp = if (m.badgeKind == BadgeKind.LINE) {
+                cachedBadge(m.iconMain, m.iconSub, m.iconColor, m.iconBus, dark, d)
+            } else {
+                cachedCircleIcon(m.badgeKind, m.iconColor, 48f, m.turnIcon, d)
+            }
+            rv.setImageViewIcon(R.id.mc_tf_icon, Icon.createWithBitmap(leftBmp))
         }
-        rv.setImageViewIcon(R.id.mc_tf_icon, Icon.createWithBitmap(leftBmp))
 
         // 2. Line 1: prefix + title + optional exit pill + ETA
         if (m.prefix.isNotEmpty()) {
@@ -1164,9 +1174,61 @@ internal object AmapTransitFocus {
 
     // ------------------------------------------------------------------ capsule & badge bitmaps
 
+    /** 3-segment G2 continuous corner path (MIUIX / Figma smoothing: cubic + circular arc + cubic). */
+    private fun g2Path(w: Float, h: Float, r: Float, s: Float = 0.6f, inset: Float = 0f): Path {
+        if (inset > 0f) {
+            return g2Path(w - 2f * inset, h - 2f * inset, (r - inset).coerceAtLeast(0f), s, 0f).apply {
+                offset(inset, inset)
+            }
+        }
+        val path = Path()
+        val maxR = min(w, h) / 2f
+        val rr = min(r, maxR)
+        if (abs(w - h) < 0.5f && rr >= maxR - 0.5f) {
+            path.addOval(RectF(0f, 0f, w, h), Path.Direction.CW)
+            return path
+        }
+        val p = min(rr * (1f + s), maxR)
+        val effS = if (rr > 0f) max(0f, min(s, p / rr - 1f)) else 0f
+        if (effS <= 0.02f) {
+            path.addRoundRect(RectF(0f, 0f, w, h), rr, rr, Path.Direction.CW)
+            return path
+        }
+        val alphaDeg = (90f * effS) / 2f
+        val alphaRad = alphaDeg * PI / 180.0
+        val sinA = sin(alphaRad).toFloat()
+        val cosA = cos(alphaRad).toFloat()
+        val dx1 = rr * (1f - sinA)
+        val dy1 = rr * (1f - cosA)
+        val l2 = rr * tan(alphaRad / 2.0).toFloat()
+        val c2xOff = dx1 + l2 * cosA
+        val c1xOff = p - (p - c2xOff) * 0.45f
+        val sweep = 90f - 2f * alphaDeg
+
+        path.moveTo(p, 0f)
+        path.lineTo(w - p, 0f)
+        path.cubicTo(w - c1xOff, 0f, w - c2xOff, 0f, w - dx1, dy1)
+        path.arcTo(RectF(w - 2f * rr, 0f, w, 2f * rr), -90f + alphaDeg, sweep, false)
+        path.cubicTo(w, c2xOff, w, c1xOff, w, p)
+        path.lineTo(w, h - p)
+        path.cubicTo(w, h - c1xOff, w, h - c2xOff, w - dy1, h - dx1)
+        path.arcTo(RectF(w - 2f * rr, h - 2f * rr, w, h), alphaDeg, sweep, false)
+        path.cubicTo(w - c2xOff, h, w - c1xOff, h, w - p, h)
+        path.lineTo(p, h)
+        path.cubicTo(c1xOff, h, c2xOff, h, dx1, h - dy1)
+        path.arcTo(RectF(0f, h - 2f * rr, 2f * rr, h), 90f + alphaDeg, sweep, false)
+        path.cubicTo(0f, h - c2xOff, 0f, h - c1xOff, 0f, h - p)
+        path.lineTo(0f, p)
+        path.cubicTo(0f, c1xOff, 0f, c2xOff, dy1, dx1)
+        path.arcTo(RectF(0f, 0f, 2f * rr, 2f * rr), 180f + alphaDeg, sweep, false)
+        path.cubicTo(c2xOff, 0f, c1xOff, 0f, p, 0f)
+        path.close()
+        return path
+    }
+
     /** Collapsed status-bar capsule chip (always on OLED black pill; B2-2 soft white + bottom blue band for buses). */
     fun capsuleChip(text: String, bg: Int, isBus: Boolean, d: Float): Bitmap {
-        val key = "chip2|$text|$bg|$isBus"
+        val key = "chip3|$text|$bg|$isBus"
         return cached(key) {
             val h = (20f * d).roundToInt().coerceAtLeast(24)
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1178,13 +1240,13 @@ internal object AmapTransitFocus {
             val w = max(h.toFloat(), tw + pad * 2f).roundToInt()
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp)
-            val r = 6f * d
+            val chipR = if (w <= 21f * d) 10f * d else 7.8f * d
+            val shape = g2Path(w.toFloat(), h.toFloat(), chipR)
             val fullRect = RectF(0f, 0f, w.toFloat(), h.toFloat())
-            val bandH = if (isBus) 2.5f * d else 0f
+            val bandH = if (isBus) 3.8f * d else 0f
             if (isBus) {
-                val clip = Path().apply { addRoundRect(fullRect, r, r, Path.Direction.CW) }
                 c.save()
-                c.clipPath(clip)
+                c.clipPath(shape)
                 p.style = Paint.Style.FILL
                 p.color = BUS_SOFT_WHITE_DARK
                 c.drawRect(fullRect, p)
@@ -1195,12 +1257,12 @@ internal object AmapTransitFocus {
             } else {
                 p.style = Paint.Style.FILL
                 p.color = bg
-                c.drawRoundRect(fullRect, r, r, p)
+                c.drawPath(shape, p)
                 p.color = fgFor(bg)
             }
             p.textAlign = Paint.Align.CENTER
             val fm = p.fontMetrics
-            val centerY = (h - bandH) / 2f
+            val centerY = h / 2f - if (isBus) 1.3f * d else 0f
             c.drawText(text, w / 2f, centerY - (fm.ascent + fm.descent) / 2f, p)
             bmp
         }
@@ -1213,15 +1275,47 @@ internal object AmapTransitFocus {
         sizeDp: Float = 48f,
         turnIcon: Int = 0,
         d: Float,
-    ): Bitmap = cached("circle|$kind|$bg|$sizeDp|$turnIcon") {
+    ): Bitmap = cached("circle2|$kind|$bg|$sizeDp|$turnIcon") {
         val sz = (sizeDp * d).roundToInt().coerceAtLeast(20)
         val bmp = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
+        if (kind == BadgeKind.ALERT) {
+            val innerSz = if (sizeDp <= 24f) sz.toFloat() else sz * (44f / 48f)
+            val pad = (sz - innerSz) / 2f
+            c.translate(pad, pad)
+            c.scale(innerSz / 24f, innerSz / 24f)
+            val triPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = bg
+                style = Paint.Style.FILL
+            }
+            val triPath = Path().apply {
+                moveTo(10.29f, 3.86f)
+                lineTo(1.82f, 18f)
+                quadTo(0.8f, 21f, 3.53f, 21f)
+                lineTo(20.47f, 21f)
+                quadTo(23.2f, 21f, 22.18f, 18f)
+                lineTo(13.71f, 3.86f)
+                quadTo(12f, 1.9f, 10.29f, 3.86f)
+                close()
+            }
+            c.drawPath(triPath, triPaint)
+            val whiteFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                style = Paint.Style.FILL
+            }
+            c.drawRoundRect(RectF(10.9f, 8.8f, 13.1f, 15.0f), 1.1f, 1.1f, whiteFill)
+            c.drawCircle(12f, 17.6f, 1.25f, whiteFill)
+            return@cached bmp
+        }
+
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.color = bg
         c.drawCircle(sz / 2f, sz / 2f, sz / 2f, p)
         val fg = fgFor(bg)
-        val s = sz / 24f
+        val innerRatio = if (sizeDp <= 24f) 14f / 20f else 28f / 48f
+        val pad = sz * (1f - innerRatio) / 2f
+        val s = (sz * innerRatio) / 24f
+        c.translate(pad, pad)
         c.scale(s, s)
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = fg
@@ -1233,10 +1327,31 @@ internal object AmapTransitFocus {
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fg }
         when (kind) {
             BadgeKind.WALK -> {
-                c.drawCircle(13f, 4.5f, 2f, fill)
-                c.drawPath(Path().apply { moveTo(10f, 21f); lineTo(12.2f, 15.5f); lineTo(14.5f, 18f); lineTo(14.5f, 21f) }, stroke)
-                c.drawPath(Path().apply { moveTo(8.5f, 13f); lineTo(10.5f, 8.5f); lineTo(14f, 10f); lineTo(16.5f, 13f) }, stroke)
-                c.drawLine(7f, 10.5f, 10f, 8.5f, stroke)
+                c.drawCircle(13.5f, 3.5f, 2f, fill)
+                c.drawPath(Path().apply {
+                    moveTo(9.8f, 8.9f)
+                    lineTo(7f, 23f)
+                    lineTo(9.1f, 23f)
+                    lineTo(10.9f, 15f)
+                    lineTo(13f, 17f)
+                    lineTo(13f, 23f)
+                    lineTo(15f, 23f)
+                    lineTo(15f, 15.5f)
+                    lineTo(12.9f, 13.5f)
+                    lineTo(13.5f, 10.5f)
+                    cubicTo(14.8f, 12f, 16.8f, 13f, 19f, 13f)
+                    lineTo(19f, 11f)
+                    cubicTo(17.1f, 11f, 15.5f, 10f, 14.7f, 8.6f)
+                    lineTo(13.7f, 7f)
+                    cubicTo(13.3f, 6.4f, 12.7f, 6f, 12f, 6f)
+                    cubicTo(11.7f, 6f, 11.5f, 6.1f, 11.2f, 6.1f)
+                    lineTo(6f, 8.3f)
+                    lineTo(6f, 13f)
+                    lineTo(8f, 13f)
+                    lineTo(8f, 9.6f)
+                    lineTo(9.8f, 8.9f)
+                    close()
+                }, fill)
             }
             BadgeKind.EXIT -> {
                 // Optically centered +1px right
@@ -1251,21 +1366,15 @@ internal object AmapTransitFocus {
                 c.drawLine(21f, 12f, 9.5f, 12f, stroke)
             }
             BadgeKind.FLAG -> {
-                // Optically centered flag (pole at x=7, pennant to x=18)
+                // Solid flag pennant (pole at x=7, pennant to x=18)
                 c.drawLine(7f, 20f, 7f, 4.5f, stroke)
                 val flagBody = Path().apply {
                     moveTo(7f, 4.5f); lineTo(18f, 4.5f); lineTo(15.7f, 8.3f); lineTo(18f, 12f); lineTo(7f, 12f); close()
                 }
-                c.drawPath(flagBody, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(fg, 0.28f) })
+                c.drawPath(flagBody, fill)
                 c.drawPath(flagBody, stroke)
             }
-            BadgeKind.ALERT -> {
-                c.drawPath(Path().apply {
-                    moveTo(12f, 4.2f); lineTo(20.2f, 18.6f); lineTo(3.8f, 18.6f); close()
-                }, stroke)
-                c.drawLine(12f, 9.5f, 12f, 13.5f, stroke)
-                c.drawCircle(12f, 16.2f, 0.9f, fill)
-            }
+            BadgeKind.ALERT -> Unit
             BadgeKind.TURN -> drawTurnGlyph(c, turnIcon, stroke)
             BadgeKind.LINE -> {
                 // Used for collapsed pill metro/bus circular icon
@@ -1319,23 +1428,22 @@ internal object AmapTransitFocus {
     /** 48dp circular walker icon (compat wrapper). */
     fun cachedWalker(d: Float): Bitmap = cachedCircleIcon(BadgeKind.WALK, BUS_COLOR, 48f, 0, d)
 
-    /** 48dp concentric rounded-rect (13dp radius) line badge. Buses use B2-2 (soft white + bottom blue band). */
+    /** 48dp concentric G2 squircle (13dp radius) line badge. Buses use B2-2 (soft white + bottom blue band). */
     private fun cachedBadge(main: String, sub: String, bg: Int, isBus: Boolean, dark: Boolean, d: Float): Bitmap {
-        val key = "badge2|$main|$sub|$bg|$isBus|$dark"
+        val key = "badge3|$main|$sub|$bg|$isBus|$dark"
         return cached(key) {
             val sz = (48f * d).roundToInt().coerceAtLeast(48)
             val bmp = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp)
             val r = 13f * d
+            val shape = g2Path(sz.toFloat(), sz.toFloat(), r)
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
             val fullRect = RectF(0f, 0f, sz.toFloat(), sz.toFloat())
-            val rect = RectF(1f * d, 1f * d, sz - 1f * d, sz - 1f * d)
             val bandH = if (isBus) 5.5f * d else 0f
             val textColor: Int
             if (isBus) {
-                val clip = Path().apply { addRoundRect(fullRect, r, r, Path.Direction.CW) }
                 c.save()
-                c.clipPath(clip)
+                c.clipPath(shape)
                 p.style = Paint.Style.FILL
                 p.color = if (dark) BUS_SOFT_WHITE_DARK else BUS_SOFT_WHITE_LIGHT
                 c.drawRect(fullRect, p)
@@ -1345,19 +1453,19 @@ internal object AmapTransitFocus {
                 textColor = BUS_TEXT_NAVY
             } else {
                 p.color = bg
-                c.drawRoundRect(fullRect, r, r, p)
+                c.drawPath(shape, p)
                 val lum = luminance(bg)
                 if (dark && lum < 0.25) {
                     p.style = Paint.Style.STROKE
                     p.strokeWidth = 1f * d
                     p.color = 0x38ffffff
-                    c.drawRoundRect(rect, r, r, p)
+                    c.drawPath(g2Path(sz.toFloat(), sz.toFloat(), r, inset = 1f * d), p)
                     p.style = Paint.Style.FILL
                 } else if (!dark && lum > 0.72) {
                     p.style = Paint.Style.STROKE
                     p.strokeWidth = 1f * d
                     p.color = 0x18000000
-                    c.drawRoundRect(rect, r, r, p)
+                    c.drawPath(g2Path(sz.toFloat(), sz.toFloat(), r, inset = 1f * d), p)
                     p.style = Paint.Style.FILL
                 }
                 textColor = fgFor(bg)
@@ -1382,16 +1490,16 @@ internal object AmapTransitFocus {
                 }
                 p.textSize = sp * d
                 val fm = p.fontMetrics
-                val centerY = (sz - bandH) / 2f
+                val centerY = sz / 2f - bandH * 0.25f
                 c.drawText(main, sz / 2f, centerY - (fm.ascent + fm.descent) / 2f, p)
             }
             bmp
         }
     }
 
-    /** Inline semantic rounded-rect pill (e.g. [3号线], [45]). */
+    /** Inline semantic G2 squircle pill (e.g. [3号线], [45]). */
     private fun cachedPill(spec: PillSpec, dark: Boolean, d: Float): Bitmap {
-        val key = "pill2|${spec.text}|${spec.color}|${spec.isBus}|$dark"
+        val key = "pill3|${spec.text}|${spec.color}|${spec.isBus}|$dark"
         return cached(key) {
             val h = (18f * d).roundToInt().coerceAtLeast(20)
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1402,13 +1510,13 @@ internal object AmapTransitFocus {
             val w = (p.measureText(spec.text) + pad * 2f).roundToInt().coerceAtLeast(h)
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp)
-            val r = 5f * d
+            val r = 6f * d
+            val shape = g2Path(w.toFloat(), h.toFloat(), r)
             val fullRect = RectF(0f, 0f, w.toFloat(), h.toFloat())
             val bandH = if (spec.isBus) 2.2f * d else 0f
             if (spec.isBus) {
-                val clip = Path().apply { addRoundRect(fullRect, r, r, Path.Direction.CW) }
                 c.save()
-                c.clipPath(clip)
+                c.clipPath(shape)
                 p.style = Paint.Style.FILL
                 p.color = if (dark) BUS_SOFT_WHITE_DARK else BUS_SOFT_WHITE_LIGHT
                 c.drawRect(fullRect, p)
@@ -1418,12 +1526,12 @@ internal object AmapTransitFocus {
                 p.color = BUS_TEXT_NAVY
             } else {
                 p.color = spec.color
-                c.drawRoundRect(fullRect, r, r, p)
+                c.drawPath(shape, p)
                 p.color = fgFor(spec.color)
             }
             p.textAlign = Paint.Align.CENTER
             val fm = p.fontMetrics
-            val centerY = (h - bandH) / 2f
+            val centerY = h / 2f - if (spec.isBus) 0.8f * d else 0f
             c.drawText(spec.text, w / 2f, centerY - (fm.ascent + fm.descent) / 2f, p)
             bmp
         }
