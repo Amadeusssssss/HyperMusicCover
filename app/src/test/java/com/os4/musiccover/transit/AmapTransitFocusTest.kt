@@ -234,8 +234,8 @@ class AmapTransitFocusTest {
         assertEquals("左转", walkNaviNormal.title)
         assertEquals("21:18到达", walkNaviNormal.eta)
         val walkNaviWeak = models[2]
-        assertEquals(AmapTransitFocus.BadgeKind.TURN, walkNaviWeak.badgeKind)
-
+        assertEquals(AmapTransitFocus.BadgeKind.WALK, walkNaviWeak.badgeKind)
+        assertTrue(walkNaviWeak.contentWarn)
         // Step 05 (index 6): multi-alt bus waiting shows fastest in card and 2nd in footer
         val multiAlt = models[6]
         assertEquals("886", multiAlt.pillLeftChip)
