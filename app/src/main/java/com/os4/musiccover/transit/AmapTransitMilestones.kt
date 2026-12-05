@@ -116,12 +116,24 @@ internal class AmapTransitMilestones {
 
     /**
      * The ride's milestone. [last] is whether it is the trip's last leg and [over] whether 高德
-     * says that leg is done; [named] whether the stops between its ends have names (a plan).
+     * says that leg is done; [named] whether the stops between its ends have names (a plan);
+     * [tipType] is 高德's native `113:25.arriveRemind.tipType` (4=at stop ~5-8s, 16=cruising,
+     * 8=approaching transfer/exit, 48=leg done), or -1 when unavailable.
      */
-    fun rideStatus(remain: Int, last: Boolean, over: Boolean, named: Boolean, now: Long): Step {
+    fun rideStatus(
+        remain: Int,
+        last: Boolean,
+        over: Boolean,
+        named: Boolean,
+        now: Long,
+        tipType: Int = -1,
+    ): Step {
         val s = when {
             last && (remain <= 0 || over) -> AmapTransitCard.ARRIVE_LINE_DESTINATION
             !departed -> AmapTransitCard.WAITING
+            tipType == 4 -> AmapTransitCard.ARRIVE_COMMON_STATION
+            tipType == 16 || tipType == 8 ->
+                if (remain <= 1) AmapTransitCard.NEXT_DESTINATION else AmapTransitCard.NEXT_STATION
             now - stopAt < dwell() -> return Step(legAt, AmapTransitCard.ARRIVE_COMMON_STATION,
                 false, stopAt + dwell())
             remain <= 1 -> AmapTransitCard.NEXT_DESTINATION

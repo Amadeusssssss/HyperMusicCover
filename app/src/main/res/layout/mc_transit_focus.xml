@@ -225,7 +225,7 @@
     <ImageView
         android:id="@+id/mc_tf_track"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
+        android:layout_height="22dp"
         android:layout_marginTop="10dp"
         android:contentDescription="@null"
         android:scaleType="fitXY"

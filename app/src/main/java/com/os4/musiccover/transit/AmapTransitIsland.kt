@@ -369,7 +369,8 @@ internal object AmapTransitIsland {
         val float = milestone && c.status in FLOAT_AT
         val dp = Resources.getSystem().displayMetrics.density
         val icon = when {
-            model != null && model.iconWalker -> AmapTransitFocus.cachedWalker(dp)
+            model != null && model.badgeKind != AmapTransitFocus.BadgeKind.LINE ->
+                AmapTransitFocus.cachedCircleIcon(model.badgeKind, model.iconColor, 48f, model.turnIcon, dp)
             c.line.isNotEmpty() -> badge(c.line, c.lineBg, c.lineText)
             walk || walkNavi -> AmapTransitFocus.cachedWalker(dp)
             else -> appIcon(ctx)
@@ -385,9 +386,25 @@ internal object AmapTransitIsland {
             putParcelable(PIC, main)
             putParcelable("miui.focus.pic_large", main)
             putParcelable(PIC_LEFT, when {
-                model != null && model.pillLeftWalker -> Icon.createWithBitmap(AmapTransitFocus.cachedWalker(dp))
-                model != null && model.pillLeftChip.isNotEmpty() -> Icon.createWithBitmap(
-                    AmapTransitFocus.capsuleChip(model.pillLeftChip, model.pillLeftChipColor, model.pillLeftChipBus, dp))
+                model != null -> when (model.pillIconKind) {
+                    AmapTransitFocus.PillIconKind.CHIP -> Icon.createWithBitmap(
+                        AmapTransitFocus.capsuleChip(model.pillLeftChip, model.pillLeftChipColor, model.pillLeftChipBus, dp))
+                    AmapTransitFocus.PillIconKind.WALK -> Icon.createWithBitmap(
+                        AmapTransitFocus.cachedCircleIcon(AmapTransitFocus.BadgeKind.WALK, model.pillIconColor, 20f, 0, dp))
+                    AmapTransitFocus.PillIconKind.METRO -> Icon.createWithBitmap(
+                        AmapTransitFocus.cachedCircleIcon(AmapTransitFocus.BadgeKind.LINE, model.pillIconColor, 20f, 0, dp))
+                    AmapTransitFocus.PillIconKind.BUS -> Icon.createWithBitmap(
+                        AmapTransitFocus.cachedCircleIcon(AmapTransitFocus.BadgeKind.LINE, model.pillIconColor, 20f, 1, dp))
+                    AmapTransitFocus.PillIconKind.TURN -> Icon.createWithBitmap(
+                        AmapTransitFocus.cachedCircleIcon(AmapTransitFocus.BadgeKind.TURN, model.pillIconColor, 20f, model.pillTurnIcon, dp))
+                    AmapTransitFocus.PillIconKind.EXIT -> Icon.createWithBitmap(
+                        AmapTransitFocus.cachedCircleIcon(AmapTransitFocus.BadgeKind.EXIT, model.pillIconColor, 20f, 0, dp))
+                    AmapTransitFocus.PillIconKind.FLAG -> Icon.createWithBitmap(
+                        AmapTransitFocus.cachedCircleIcon(AmapTransitFocus.BadgeKind.FLAG, model.pillIconColor, 20f, 0, dp))
+                    AmapTransitFocus.PillIconKind.ALERT -> Icon.createWithBitmap(
+                        AmapTransitFocus.cachedCircleIcon(AmapTransitFocus.BadgeKind.ALERT, model.pillIconColor, 20f, 0, dp))
+                    AmapTransitFocus.PillIconKind.NONE -> Icon.createWithBitmap(icon)
+                }
                 c.leftLine.isNotEmpty() -> Icon.createWithBitmap(chip(c.leftLine, c.leftLineColor, dp))
                 walkNavi -> main
                 else -> Icon.createWithBitmap(icon)

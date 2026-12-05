@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>HyperOS 4 高德公交地铁超级岛 · 终版设计预览</title>
+<style>
+  :root {
+    --page-bg: #07080c;
+    --page-panel: #11141c;
+    --page-border: rgba(255,255,255,0.08);
+    --page-text: #eef2f8;
+    --page-sub: #8b95a8;
+
+    --card-bg: linear-gradient(180deg, #1b1f29 0%, #151821 100%);
+    --card-border: rgba(255,255,255,0.10);
+    --card-shadow: 0 18px 40px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.07);
+    --ink-primary: #ffffff;
+    --ink-secondary: rgba(255,255,255,0.72);
+    --ink-muted: rgba(255,255,255,0.52);
+    --divider: rgba(255,255,255,0.10);
+    --warn-color: #ffb454;
+    --danger-color: #ff6b6b;
+    --success-color: #2bc48a;
+    --track-unfilled: rgba(255,255,255,0.16);
+
+    --bus-bg: #edf2fa;
+    --bus-fg: #14223d;
+    --bus-band: #246bff;
+  }
+
+  body.light-mode {
+    --page-bg: #eef2f7;
+    --page-panel: #ffffff;
+    --page-border: rgba(17,20,26,0.09);
+    --page-text: #11141a;
+    --page-sub: #5f697a;
+
+    --card-bg: linear-gradient(180deg, #ffffff 0%, #f7f9fc 100%);
+    --card-border: rgba(17,20,26,0.08);
+    --card-shadow: 0 14px 30px rgba(17,20,26,0.08), inset 0 1px 0 rgba(255,255,255,0.9);
+    --ink-primary: #11141a;
+    --ink-secondary: rgba(17,20,26,0.72);
+    --ink-muted: rgba(17,20,26,0.52);
+    --divider: rgba(17,20,26,0.09);
+    --warn-color: #c96a00;
+    --danger-color: #d93025;
+    --success-color: #169c68;
+    --track-unfilled: rgba(17,20,26,0.12);
+
+    --bus-bg: #e5ecf6;
+    --bus-fg: #14223d;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 20px 64px;
+    background: var(--page-bg);
+    color: var(--page-text);
+    font-family: "MiSans", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    transition: background .22s ease, color .22s ease;
+  }
+
+  .topbar {
+    max-width: 1320px;
+    margin: 0 auto 18px;
+    padding: 18px 22px;
+    background: var(--page-panel);
+    border: 1px solid var(--page-border);
+    border-radius: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .topbar h1 { margin: 0 0 6px; font-size: 19px; font-weight: 700; letter-spacing: -0.2px; }
+  .topbar p { margin: 0; font-size: 13px; color: var(--page-sub); line-height: 1.5; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+  .seg-btn {
+    display: inline-flex;
+    background: rgba(128,136,150,0.12);
+    padding: 4px;
+    border-radius: 12px;
+    gap: 4px;
+  }
+  .seg-btn button {
+    border: 0;
+    background: transparent;
+    color: var(--page-sub);
+    padding: 7px 14px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .18s ease;
+  }
+  .seg-btn button.active {
+    background: #2e7bff;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(46,123,255,0.32);
+  }
+
+  .filter-pills {
+    max-width: 1320px;
+    margin: 0 auto 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .filter-chip {
+    border: 1px solid var(--page-border);
+    background: var(--page-panel);
+    color: var(--page-sub);
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .filter-chip.active {
+    background: rgba(46,123,255,0.16);
+    border-color: rgba(46,123,255,0.45);
+    color: #5ea0ff;
+  }
+
+  .grid {
+    max-width: 1320px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+    gap: 20px;
+  }
+  .stage-box {
+    background: var(--page-panel);
+    border: 1px solid var(--page-border);
+    border-radius: 22px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .stage-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .stage-title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
+  .stage-num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 24px; height: 22px; border-radius: 7px;
+    background: rgba(46,123,255,0.18); color: #6bb5ff;
+    font-size: 11.5px; font-weight: 700;
+  }
+  .stage-tag {
+    font-size: 11px; padding: 3px 8px; border-radius: 6px;
+    background: rgba(128,136,150,0.14); color: var(--page-sub);
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+  .stage-tag.is-new { background: rgba(43,196,138,0.16); color: #2bc48a; }
+  .stage-note { margin: 0; font-size: 12px; color: var(--page-sub); line-height: 1.45; }
+
+  /* ================== 1. 收起态：动态宽度居中挖孔胶囊 ================== */
+  .capsule-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .capsule-label { font-size: 11px; color: var(--page-sub); align-self: flex-start; }
+  .island-pill {
+    display: inline-grid;
+    grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
+    align-items: center;
+    width: fit-content; min-width: 168px; max-width: 344px; height: 36px; padding: 0 11px;
+    margin: 0 auto;
+    border-radius: 999px; background: #000000;
+    border: 1px solid rgba(255,255,255,0.10);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.45);
+    color: #ffffff; overflow: hidden;
+  }
+  .pill-left { display: flex; align-items: center; justify-content: flex-start; gap: 6px; min-width: 0; }
+  .pill-right {
+    display: flex; align-items: center; justify-content: flex-end;
+    min-width: 0; font-size: 13px; font-weight: 600;
+    color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .camera-hole {
+    justify-self: center;
+    width: 17px; height: 17px; border-radius: 50%;
+    background: radial-gradient(circle at 38% 35%, #232a3b 0%, #090b10 55%, #000000 100%);
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.08); pointer-events: none;
+  }
+  .pill-chip {
+    display: inline-flex; align-items: center; justify-content: center;
+    height: 20px; min-width: 22px; padding: 0 6px; border-radius: 6px;
+    font-size: 11.5px; font-weight: 700; line-height: 1; white-space: nowrap; flex-shrink: 0;
+    position: relative; overflow: hidden;
+  }
+  /* B2-2 胶囊标：数字垂直居中于上方净区 (20px - 2.5px = 17.5px) */
+  .pill-chip.is-bus { background: #edf2fa; color: #14223d; padding-bottom: 2.5px; }
+  .pill-chip.is-bus::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2.5px; background: var(--bus-band);
+  }
+  .pill-icon-circle {
+    width: 20px; height: 20px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .pill-text {
+    font-size: 13px; font-weight: 600; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums;
+  }
+
+  /* ================== 2. 展开态：固定 364px 手机宽度 ================== */
+  .focus-card {
+    width: 364px; max-width: 100%; margin: 0 auto;
+    background: var(--card-bg); border: 1px solid var(--card-border);
+    box-shadow: var(--card-shadow); border-radius: 24px; padding: 14px 16px;
+    color: var(--ink-primary);
+  }
+  .top-row { display: flex; align-items: center; }
+  .badge-48 {
+    width: 48px; height: 48px; border-radius: 13px; margin-right: 12px; flex-shrink: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-weight: 800; line-height: 1.05; user-select: none;
+    position: relative; overflow: hidden;
+  }
+  .badge-48.is-circle { border-radius: 50%; }
+  /* B2-2 展开 48dp 公交标：数字垂直居中于上方净区 (48px - 5.5px = 42.5px) */
+  .badge-48.is-bus { background: var(--bus-bg); color: var(--bus-fg); padding-bottom: 5.5px; }
+  .badge-48.is-bus::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5.5px; background: var(--bus-band);
+  }
+  .badge-48 .b-main { font-size: 18px; letter-spacing: -0.4px; font-variant-numeric: tabular-nums; }
+  .badge-48 .b-main.compact { font-size: 15px; }
+  .badge-48 .b-sub { font-size: 10px; font-weight: 700; margin-top: 1px; opacity: 0.9; }
+
+  .text-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .line1 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .line1-left { display: flex; align-items: center; min-width: 0; flex: 1; }
+  .tf-prefix { font-size: 13px; color: var(--ink-secondary); margin-right: 5px; white-space: nowrap; flex-shrink: 0; }
+  .tf-title { font-size: 17px; font-weight: 700; color: var(--ink-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tf-eta { font-size: 12px; color: var(--ink-muted); white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+
+  .line2 {
+    display: flex; align-items: center; margin-top: 3px; min-width: 0; gap: 5px;
+    font-size: 13.5px; font-weight: 500; color: var(--ink-secondary);
+  }
+  .line2-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .inline-pill {
+    display: inline-flex; align-items: center; height: 18px; padding: 0 6px;
+    border-radius: 5px; font-size: 11px; font-weight: 700; white-space: nowrap; flex-shrink: 0;
+    position: relative; overflow: hidden;
+  }
+  .inline-pill.is-bus { background: var(--bus-bg); color: var(--bus-fg); padding-bottom: 2.2px; }
+  .inline-pill.is-bus::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2.2px; background: var(--bus-band);
+  }
+
+  .line3 {
+    display: flex; align-items: center; margin-top: 3px; gap: 6px;
+    font-size: 12px; color: var(--ink-muted); font-variant-numeric: tabular-nums;
+    white-space: nowrap; overflow: hidden;
+  }
+  .line3 .is-warn { color: var(--warn-color); font-weight: 600; }
+  .line3 .is-danger { color: var(--danger-color); font-weight: 600; }
+
+  .cta-btn {
+    height: 36px; padding: 0 12px; margin-left: 10px; border-radius: 18px;
+    background: #2e7bff; color: #ffffff; font-size: 12.5px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center;
+    white-space: nowrap; flex-shrink: 0; box-shadow: 0 4px 12px rgba(46,123,255,0.34);
+  }
+
+  .track-box { margin-top: 10px; width: 100%; height: 22px; }
+  .footer-box { margin-top: 10px; display: flex; flex-direction: column; }
+  .footer-div { height: 1px; background: var(--divider); margin-bottom: 8px; }
+  .footer-row {
+    display: flex; align-items: center; gap: 6px; font-size: 12px;
+    color: var(--ink-secondary); font-variant-numeric: tabular-nums;
+  }
+  .footer-dir { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <h1>HyperOS 4 高德公交地铁超级岛 · 终版设计定稿</h1>
+    <p>
+      全 11 态收编 v6 · 奥卡姆剃刀唯一固定词表 · 方向统一「往XX」 · 公交 B2-2 柔白蓝带（数字净区居中） · 极简 22dp 进度轨
+    </p>
+  </div>
+  <div class="controls">
+    <div class="seg-btn">
+      <button id="btn-dark" class="active" onclick="setTheme(false)">深色超级岛</button>
+      <button id="btn-light" onclick="setTheme(true)">浅色通知栏</button>
+    </div>
+  </div>
+</div>
+
+<div class="filter-pills" id="filters">
+  <button class="filter-chip active" data-cat="all" onclick="setFilter('all', this)">全部形态 (15)</button>
+  <button class="filter-chip" data-cat="walk" onclick="setFilter('walk', this)">步行与引导</button>
+  <button class="filter-chip" data-cat="wait" onclick="setFilter('wait', this)">候车（单线/多备选/停运）</button>
+  <button class="filter-chip" data-cat="ride" onclick="setFilter('ride', this)">乘车中与即将到站</button>
+  <button class="filter-chip" data-cat="transfer" onclick="setFilter('transfer', this)">换乘与出站</button>
+  <button class="filter-chip" data-cat="terminal" onclick="setFilter('terminal', this)">终点与偏航</button>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<script>
+const SCENES = [
+  {
+    num: "01",
+    cat: "walk",
+    title: "出门步行（静默）",
+    tag: "tipType=1 · CTA与ETA互斥",
+    isNew: false,
+    note: "有「步行导航」按钮时隐藏右上角 ETA；第 2 行极简「420米 · 约6分钟」，底部预告下程当前班次。",
+    pill: { iconType: "walk", iconBg: "#2E7BFF", leftText: "步行至", rightText: "青松站·A" },
+    card: {
+      badge: { kind: "walk", bg: "#2E7BFF" },
+      prefix: "步行至",
+      title: "青松站(A口)",
+      eta: "",
+      line2: { pre: "420米 · 约6分钟" },
+      cta: "步行导航",
+      footer: {
+        pill: { text: "3", bg: "#E68A00", fg: "#FFFFFF", isBus: false },
+        dir: "往西湖",
+        meta: [ { text: "3分钟" } ]
+      }
+    }
+  },
+  {
+    num: "02",
+    cat: "walk",
+    title: "步行导航中（正常）",
+    tag: "101 · 收编进 v6",
+    isNew: true,
+    note: "直接消费 101 转向矢量与 ETA，不再回退系统 template_v2。",
+    pill: { iconType: "turn-left", iconBg: "#2E7BFF", leftText: "97米", rightText: "左转" },
+    card: {
+      badge: { kind: "turn-left", bg: "#2E7BFF" },
+      prefix: "97米后",
+      title: "左转",
+      eta: "21:18到达",
+      line2: { pre: "进入 青松路" },
+      line3: [ { text: "剩余 420米 · 约6分钟" } ]
+    }
+  },
+  {
+    num: "02b",
+    cat: "walk",
+    title: "步行导航中（弱 GPS 变体）",
+    tag: "101 · 仅此态提示弱信号",
+    isNew: true,
+    note: "全行程唯一保留弱信号文字提示的场景，但仍保留目标站名。",
+    pill: { iconType: "turn-left", iconBg: "#2E7BFF", leftText: "步行至", rightText: "青松站·A" },
+    card: {
+      badge: { kind: "walk", bg: "#2E7BFF" },
+      prefix: "步行至",
+      title: "青松站(A口)",
+      eta: "21:18到达",
+      line2: { pre: "信号弱，请步行到开阔地带", warn: true },
+      line3: [ { text: "剩余 420米 · 约6分钟" } ]
+    }
+  },
+  {
+    num: "03",
+    cat: "wait",
+    title: "候车 · 单线路地铁",
+    tag: "tipType=2 · 往XX统一",
+    isNew: false,
+    note: "方向统一「往西湖」；第 3 行纯文字「3分钟 · 31站台门」。",
+    pill: { chip: { text: "11内环", bg: "#5B2C82", fg: "#FFFFFF", isBus: false }, leftText: "3分钟", rightText: "往西湖" },
+    card: {
+      badge: { kind: "line", main: "11", sub: "内环", bg: "#5B2C82", fg: "#FFFFFF", isBus: false },
+      title: "青松站(A口)",
+      eta: "21:45到达",
+      line2: { pre: "往西湖" },
+      line3: [ { text: "3分钟" }, { text: "31站台门" } ]
+    }
+  },
+  {
+    num: "04",
+    cat: "wait",
+    title: "候车 · 单线路公交",
+    tag: "tipType=2 · B2-2 柔白蓝带",
+    isNew: false,
+    note: "纯数字路号垂直居中于贴底蓝带上方柔白净区；第 3 行「4分钟 · 距2站」。",
+    pill: { chip: { text: "37", isBus: true }, leftText: "4分钟", rightText: "往西湖" },
+    card: {
+      badge: { kind: "line", main: "37", isBus: true },
+      title: "青松站",
+      eta: "21:52到达",
+      line2: { pre: "往西湖" },
+      line3: [ { text: "4分钟" }, { text: "距2站" } ]
+    }
+  },
+  {
+    num: "04b",
+    cat: "wait",
+    title: "候车 · 停运告警",
+    tag: "bus_time_tag=2",
+    isNew: false,
+    note: "已停运时唯一固定词「已停运」，第 3 行橙色警示首班时间。",
+    pill: { chip: { text: "18", isBus: true }, leftText: "已停运", rightText: "往南门" },
+    card: {
+      badge: { kind: "line", main: "18", isBus: true },
+      title: "青松站",
+      eta: "",
+      line2: { pre: "往南门" },
+      line3: [ { text: "已停运(首06:20)", warn: true } ]
+    }
+  },
+  {
+    num: "05",
+    cat: "wait",
+    title: "候车 · 多备选公交",
+    tag: "alterlist[] · 最多前2条",
+    isNew: true,
+    note: "主区展示最快到达的 886 路，底部条展示第 2 条备选 45 路，胶囊与展开标均居中于蓝带上方净区。",
+    pill: { chip: { text: "886", isBus: true }, leftText: "2分钟", rightText: "往花城" },
+    card: {
+      badge: { kind: "line", main: "886", isBus: true },
+      title: "南门站",
+      eta: "21:48到达",
+      line2: { pre: "往花城" },
+      line3: [ { text: "2分钟" }, { text: "距1站" } ],
+      footer: {
+        pill: { text: "45", isBus: true },
+        dir: "往花城",
+        meta: [ { text: "5分钟" }, { text: "距3站" } ]
+      }
+    }
+  },
+  {
+    num: "06a",
+    cat: "ride",
+    title: "乘车中 · 过站 / 站间",
+    tag: "tipType=4 → 16 · 极简方案1轨",
+    isNew: false,
+    note: "停站跟随高德原生 tipType=4「当前站」（约5~8秒），离站切 tipType=16；胶囊用线路色正圆标，底部为 22dp 极简轨。",
+    pill: { iconType: "metro", iconBg: "#5B2C82", leftText: "下一站", rightText: "公园前" },
+    card: {
+      badge: { kind: "line", main: "11", sub: "内环", bg: "#5B2C82", fg: "#FFFFFF" },
+      prefix: "下一站",
+      title: "公园前",
+      eta: "21:45到达",
+      line2: { pre: "3站后 西湖换乘", pill: { text: "3号线", bg: "#E68A00", fg: "#FFFFFF" } },
+      track: {
+        segments: [
+          { color: "#5B2C82", stops: 5 },
+          { color: "#E68A00", stops: 4 }
+        ],
+        doneStops: 2.3,
+        atTransfer: false
+      }
+    }
+  },
+  {
+    num: "06b",
+    cat: "ride",
+    title: "乘车中 · 15s 巡航胶囊",
+    tag: "同站停留15s仅切胶囊",
+    isNew: false,
+    note: "站间行驶满 15 秒后，仅收起胶囊切为「3站后 | 西湖」，展开卡保持稳定。",
+    pill: { iconType: "metro", iconBg: "#5B2C82", leftText: "3站后", rightText: "西湖" },
+    card: {
+      badge: { kind: "line", main: "11", sub: "内环", bg: "#5B2C82", fg: "#FFFFFF" },
+      prefix: "下一站",
+      title: "公园前",
+      eta: "21:45到达",
+      line2: { pre: "3站后 西湖换乘", pill: { text: "3号线", bg: "#E68A00", fg: "#FFFFFF" } },
+      track: {
+        segments: [
+          { color: "#5B2C82", stops: 5 },
+          { color: "#E68A00", stops: 4 }
+        ],
+        doneStops: 2.7,
+        atTransfer: false
+      }
+    }
+  },
+  {
+    num: "07",
+    cat: "ride",
+    title: "即将换乘（剩 1 站）",
+    tag: "tipType=8 · 第2行去重",
+    isNew: false,
+    note: "第 1 行已有「即将换乘」，第 2 行去重为「→ [3号线] 往体育中心」。",
+    pill: { iconType: "metro", iconBg: "#5B2C82", leftText: "即将换乘", rightText: "西湖" },
+    card: {
+      badge: { kind: "line", main: "11", sub: "内环", bg: "#5B2C82", fg: "#FFFFFF" },
+      prefix: "即将换乘",
+      title: "西湖",
+      eta: "21:45到达",
+      line2: { pre: "→", pill: { text: "3号线", bg: "#E68A00", fg: "#FFFFFF" }, post: "往体育中心" },
+      line3: [ { text: "左侧开门" } ],
+      track: {
+        segments: [
+          { color: "#5B2C82", stops: 5 },
+          { color: "#E68A00", stops: 4 }
+        ],
+        doneStops: 4.5,
+        atTransfer: false
+      }
+    }
+  },
+  {
+    num: "08",
+    cat: "ride",
+    title: "即将下车（剩 1 站）",
+    tag: "tipType=8 · nextActionType=48",
+    isNew: true,
+    note: "提前 1 站露出纯文字「B口出站 · 左侧开门」；出站口封闭/施工时第 3 行橙色警示。",
+    pill: { iconType: "metro", iconBg: "#E68A00", leftText: "即将下车", rightText: "花城" },
+    card: {
+      badge: { kind: "line", main: "3", bg: "#E68A00", fg: "#FFFFFF" },
+      prefix: "即将下车",
+      title: "花城",
+      eta: "21:45到达",
+      line2: { pre: "B口出站 · 左侧开门" },
+      line3: [ { text: "注意：A口临时施工封闭，请走B口", warn: true } ],
+      track: {
+        segments: [
+          { color: "#5B2C82", stops: 5 },
+          { color: "#E68A00", stops: 4 }
+        ],
+        doneStops: 8.4,
+        atTransfer: false
+      }
+    }
+  },
+  {
+    num: "09",
+    cat: "transfer",
+    title: "换乘中（站内 / 站外统一用词）",
+    tag: "tipType=18 · 找下程车恢复线路标",
+    isNew: true,
+    note: "下车找下一程车，恢复显示下程「3」号线徽章；统一「请换乘」与「往体育中心」。",
+    pill: { chip: { text: "3", bg: "#E68A00", fg: "#FFFFFF" }, leftText: "请换乘", rightText: "往体育中心" },
+    card: {
+      badge: { kind: "line", main: "3", bg: "#E68A00", fg: "#FFFFFF" },
+      prefix: "请换乘",
+      title: "西湖",
+      eta: "21:45到达",
+      line2: { pre: "往体育中心" },
+      line3: [ { text: "站内换乘 剩 85米" } ],
+      track: {
+        segments: [
+          { color: "#5B2C82", stops: 5 },
+          { color: "#E68A00", stops: 4 }
+        ],
+        doneStops: 5.0,
+        atTransfer: true
+      }
+    }
+  },
+  {
+    num: "10",
+    cat: "transfer",
+    title: "到站出站 → 末段步行",
+    tag: "tipType=48 → 32 · 蓝圆出站标",
+    isNew: true,
+    note: "蓝底正圆出站图标已光学居中；有「步行导航」按钮时隐藏 ETA。",
+    pill: { iconType: "exit", iconBg: "#2E7BFF", leftText: "请出站", rightText: "花城·B" },
+    card: {
+      badge: { kind: "exit", bg: "#2E7BFF" },
+      prefix: "请出站",
+      title: "花城(B口)",
+      eta: "",
+      line2: { pre: "步行至 市图书馆" },
+      line3: [ { text: "330米 · 约5分钟" } ],
+      cta: "步行导航"
+    }
+  },
+  {
+    num: "11a",
+    cat: "terminal",
+    title: "到达终点",
+    tag: "tipType=64 · 绿圆旗帜标",
+    isNew: true,
+    note: "绿底正圆旗帜图标已光学居中，收编进 v6。",
+    pill: { iconType: "flag", iconBg: "#2BC48A", leftText: "已到达", rightText: "市图书馆" },
+    card: {
+      badge: { kind: "flag", bg: "#2BC48A" },
+      prefix: "已到达",
+      title: "市图书馆",
+      eta: "",
+      line2: { pre: "全程约 35分钟 · 本次行程结束" }
+    }
+  },
+  {
+    num: "11b",
+    cat: "terminal",
+    title: "行程偏航",
+    tag: "offRoute=true · 收编进 v6",
+    isNew: true,
+    note: "直接切换主卡为警示态并隐藏已失效的进度轨与站数。",
+    pill: { iconType: "alert", iconBg: "#FF8A00", leftText: "已偏航", rightText: "重新规划" },
+    card: {
+      badge: { kind: "alert", bg: "#FF8A00" },
+      title: "已偏航",
+      eta: "",
+      line2: { pre: "已偏离当前方案，点击返回高德重算", danger: true }
+    }
+  }
+];
+
+function svgIcon(type, color = "#FFFFFF", size = 14) {
+  const s = `width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"`;
+  switch (type) {
+    case "walk":
+      return `<svg ${s}><circle cx="13" cy="4.5" r="2"/><path d="M10 21l2.2-5.5L14.5 18v3"/><path d="M8.5 13l2-4.5 3.5 1.5 2.5 3"/><path d="M7 10.5l3-2"/></svg>`;
+    case "turn-left":
+      return `<svg ${s}><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5V20"/></svg>`;
+    case "metro":
+      return `<svg ${s}><rect x="5" y="3" width="14" height="15" rx="3"/><line x1="5" y1="11" x2="19" y2="11"/><circle cx="9" cy="14.5" r="1"/><circle cx="15" cy="14.5" r="1"/><path d="M8 18l-2 3M16 18l2 3"/></svg>`;
+    case "exit":
+      return `<svg ${s}><path d="M10 20H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4"/><polyline points="16.5 16.5 21 12 16.5 7.5"/><line x1="21" y1="12" x2="9.5" y2="12"/></svg>`;
+    case "flag":
+      return `<svg ${s}><path d="M7 20V4.5"/><path d="M7 4.5h11l-2.3 3.8L18 12H7" fill="${color}" fill-opacity="0.28"/></svg>`;
+    case "alert":
+      return `<svg ${s}><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>`;
+    default:
+      return "";
+  }
+}
+
+function renderTrack(track) {
+  const W = 332, H = 22, barY = 8, barH = 6, padX = 6, gap = 6;
+  const totalStops = track.segments.reduce((acc, s) => acc + s.stops, 0);
+  const usable = W - padX * 2 - gap * (track.segments.length - 1);
+  let x = padX, accStops = 0;
+  let transferDotX = null, headX = null, headColor = "#FFFFFF";
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" xmlns="http://www.w3.org/2000/svg">`;
+
+  track.segments.forEach((seg, idx) => {
+    const w = Math.max(40, (seg.stops / totalStops) * usable);
+    const segStart = accStops;
+    const segEnd = accStops + seg.stops;
+    const doneRatio = Math.max(0, Math.min(1, (track.doneStops - segStart) / seg.stops));
+    const fillW = w * doneRatio;
+
+    svg += `<rect x="${x}" y="${barY}" width="${w}" height="${barH}" rx="3" fill="var(--track-unfilled)"/>`;
+    if (fillW > 0.5) {
+      svg += `<rect x="${x}" y="${barY}" width="${fillW}" height="${barH}" rx="3" fill="${seg.color}"/>`;
+    }
+    if (!track.atTransfer && track.doneStops >= segStart && track.doneStops <= segEnd && headX === null) {
+      headX = x + fillW;
+      headColor = seg.color;
+    }
+    if (idx < track.segments.length - 1) {
+      const mx = x + w + gap / 2;
+      if (track.atTransfer && Math.abs(track.doneStops - segEnd) < 0.05) transferDotX = mx;
+      svg += `<circle cx="${mx}" cy="${barY + barH / 2}" r="2.5" fill="rgba(255,255,255,0.55)"/>`;
+    }
+    x += w + gap;
+    accStops = segEnd;
+  });
+
+  if (transferDotX !== null) {
+    svg += `<circle cx="${transferDotX}" cy="${barY + barH / 2}" r="6" fill="rgba(255,255,255,0.26)"/>`;
+    svg += `<circle cx="${transferDotX}" cy="${barY + barH / 2}" r="3.8" fill="#FFFFFF"/>`;
+  } else if (headX !== null) {
+    svg += `<circle cx="${headX}" cy="${barY + barH / 2}" r="5.5" fill="#FFFFFF" stroke="${headColor}" stroke-width="2"/>`;
+  }
+  svg += `</svg>`;
+  return `<div class="track-box">${svg}</div>`;
+}
+
+function renderPill(p) {
+  let leftPart = "";
+  if (p.chip) {
+    if (p.chip.isBus) {
+      leftPart += `<span class="pill-chip is-bus">${p.chip.text}</span>`;
+    } else {
+      leftPart += `<span class="pill-chip" style="background:${p.chip.bg};color:${p.chip.fg || '#fff'}">${p.chip.text}</span>`;
+    }
+  } else if (p.iconType) {
+    leftPart += `<span class="pill-icon-circle" style="background:${p.iconBg}">${svgIcon(p.iconType, "#fff", 12)}</span>`;
+  }
+  leftPart += `<span class="pill-text">${p.leftText}</span>`;
+
+  return `
+    <div class="island-pill">
+      <div class="pill-left">${leftPart}</div>
+      <div class="camera-hole"></div>
+      <div class="pill-right">${p.rightText}</div>
+    </div>
+  `;
+}
+
+function renderBadge(b) {
+  if (b.kind === "line") {
+    if (b.isBus) {
+      const mainCls = b.main.length >= 3 ? "b-main compact" : "b-main";
+      return `<div class="badge-48 is-bus"><span class="${mainCls}">${b.main}</span></div>`;
+    }
+    const style = `background:${b.bg};color:${b.fg || '#fff'}`;
+    const mainCls = b.main.length >= 3 ? "b-main compact" : "b-main";
+    const subHtml = b.sub ? `<span class="b-sub">${b.sub}</span>` : "";
+    return `<div class="badge-48" style="${style}"><span class="${mainCls}">${b.main}</span>${subHtml}</div>`;
+  }
+  return `<div class="badge-48 is-circle" style="background:${b.bg}">${svgIcon(b.kind, "#FFFFFF", 24)}</div>`;
+}
+
+function renderInlinePill(pill) {
+  if (!pill) return "";
+  if (pill.isBus) {
+    return `<span class="inline-pill is-bus">${pill.text}</span>`;
+  }
+  return `<span class="inline-pill" style="background:${pill.bg};color:${pill.fg || '#fff'}">${pill.text}</span>`;
+}
+
+function renderMetaItems(items) {
+  if (!items || !items.length) return "";
+  return items.map((it, i) => {
+    const sep = i > 0 ? `<span>·</span>` : "";
+    const cls = it.warn ? "is-warn" : it.danger ? "is-danger" : "";
+    return `${sep}<span class="${cls}">${it.text}</span>`;
+  }).join("");
+}
+
+function renderCard(c) {
+  const prefixHtml = c.prefix ? `<span class="tf-prefix">${c.prefix}</span>` : "";
+  const etaHtml = (!c.cta && c.eta) ? `<span class="tf-eta">${c.eta}</span>` : "";
+  const l2Cls = c.line2.warn ? "is-warn" : c.line2.danger ? "is-danger" : "";
+  const l2Pre = c.line2.pre ? `<span class="line2-text ${l2Cls}">${c.line2.pre}</span>` : "";
+  const l2Pill = renderInlinePill(c.line2.pill);
+  const l2Post = c.line2.post ? `<span class="line2-text">${c.line2.post}</span>` : "";
+
+  const l3Html = c.line3 && c.line3.length ? `<div class="line3">${renderMetaItems(c.line3)}</div>` : "";
+  const ctaHtml = c.cta ? `<div class="cta-btn">${c.cta}</div>` : "";
+  const trackHtml = c.track ? renderTrack(c.track) : "";
+  const footerHtml = c.footer ? `
+    <div class="footer-box">
+      <div class="footer-div"></div>
+      <div class="footer-row">
+        ${renderInlinePill(c.footer.pill)}
+        <span class="footer-dir">${c.footer.dir}</span>
+        ${renderMetaItems(c.footer.meta)}
+      </div>
+    </div>
+  ` : "";
+
+  return `
+    <div class="focus-card">
+      <div class="top-row">
+        ${renderBadge(c.badge)}
+        <div class="text-col">
+          <div class="line1">
+            <div class="line1-left">${prefixHtml}<span class="tf-title">${c.title}</span></div>
+            ${etaHtml}
+          </div>
+          <div class="line2">${l2Pre}${l2Pill}${l2Post}</div>
+          ${l3Html}
+        </div>
+        ${ctaHtml}
+      </div>
+      ${trackHtml}
+      ${footerHtml}
+    </div>
+  `;
+}
+
+let currentCat = "all";
+
+function render() {
+  const grid = document.getElementById("grid");
+  const list = currentCat === "all" ? SCENES : SCENES.filter(s => s.cat === currentCat);
+  grid.innerHTML = list.map(s => `
+    <section class="stage-box">
+      <div class="stage-head">
+        <div class="stage-title"><span class="stage-num">${s.num}</span>${s.title}</div>
+        <span class="stage-tag ${s.isNew ? 'is-new' : ''}">${s.tag}</span>
+      </div>
+      <div class="capsule-wrap">
+        <div class="capsule-label">状态栏收起胶囊（动态宽度）</div>
+        ${renderPill(s.pill)}
+      </div>
+      <div class="capsule-wrap" style="align-items:stretch">
+        <div class="capsule-label">展开态焦点卡片（固定 364px 手机宽度）</div>
+        ${renderCard(s.card)}
+      </div>
+      <p class="stage-note">${s.note}</p>
+    </section>
+  `).join("");
+}
+
+function setTheme(isLight) {
+  document.body.classList.toggle("light-mode", isLight);
+  document.getElementById("btn-dark").classList.toggle("active", !isLight);
+  document.getElementById("btn-light").classList.toggle("active", isLight);
+}
+
+function setFilter(cat, btn) {
+  currentCat = cat;
+  document.querySelectorAll(".filter-chip").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  render();
+}
+
+render();
+</script>
+</body>
+</html>
