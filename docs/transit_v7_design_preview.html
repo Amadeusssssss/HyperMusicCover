@@ -27,6 +27,7 @@
     --bus-bg: #edf2fa;
     --bus-fg: #14223d;
     --bus-band: #246bff;
+    --bus-track: #edf2fa;
   }
 
   body.light-mode {
@@ -50,6 +51,7 @@
 
     --bus-bg: #e5ecf6;
     --bus-fg: #14223d;
+    --bus-track: #c4d3e8;
   }
 
   * { box-sizing: border-box; }
@@ -222,7 +224,7 @@
   .badge-48 .b-content {
     position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
   }
-  .badge-48.is-bus .b-content { padding-bottom: 2.5px; }
+  .badge-48.is-bus .b-content { padding-bottom: 1px; }
   .badge-48 .b-main { font-size: 18px; letter-spacing: -0.4px; font-variant-numeric: tabular-nums; }
   .badge-48 .b-main.compact { font-size: 15px; }
   .badge-48 .b-sub { font-size: 10px; font-weight: 700; margin-top: 1px; opacity: 0.9; }
@@ -254,10 +256,14 @@
   .line3 .is-danger { color: var(--danger-color); font-weight: 600; }
 
   .cta-btn {
-    height: 36px; padding: 0 12px; margin-left: 10px; border-radius: 18px;
-    background: #2e7bff; color: #ffffff; font-size: 12.5px; font-weight: 600;
+    height: 34px; padding: 0 14px; margin-left: 10px; border-radius: 17px;
+    font-size: 12.5px; font-weight: 600;
+    background: rgba(255,255,255,0.14); color: #ffffff;
     display: inline-flex; align-items: center; justify-content: center;
-    white-space: nowrap; flex-shrink: 0; box-shadow: 0 4px 12px rgba(46,123,255,0.34);
+    white-space: nowrap; flex-shrink: 0;
+  }
+  body.light-mode .cta-btn {
+    background: rgba(17,20,26,0.065); color: #14161a;
   }
 
   .track-box { margin-top: 10px; width: 100%; height: 22px; }
@@ -479,14 +485,14 @@ const SCENES = [
     title: "即将换乘（剩 1 站）",
     tag: "tipType=8 · 第2行去重",
     isNew: false,
-    note: "第 1 行已有「即将换乘」，第 2 行去重为「→ [3号线] 往体育中心」。",
+    note: "第 1 行已有「即将换乘」，第 2 行去重为「[3号线] 往体育中心」，去掉突兀箭头。",
     pill: { iconType: "metro", iconBg: "#5B2C82", leftText: "即将换乘", rightText: "西湖" },
     card: {
       badge: { kind: "line", main: "11", sub: "内环", bg: "#5B2C82", fg: "#FFFFFF" },
       prefix: "即将换乘",
       title: "西湖",
       eta: "21:45到达",
-      line2: { pre: "→", pill: { text: "3号线", bg: "#E68A00", fg: "#FFFFFF" }, post: "往体育中心" },
+      line2: { pre: "", pill: { text: "3号线", bg: "#E68A00", fg: "#FFFFFF" }, post: "往体育中心" },
       line3: [ { text: "左侧开门" } ],
       track: {
         segments: [
@@ -594,7 +600,7 @@ const SCENES = [
       badge: { kind: "alert", bg: "#FF8A00" },
       title: "已偏航",
       eta: "",
-      line2: { pre: "已偏离当前方案，点击返回高德重算", danger: true }
+      line2: { pre: "已偏离当前方案，点击返回高德重新规划", danger: true }
     }
   }
 ];
@@ -634,13 +640,16 @@ function renderTrack(track) {
     const doneRatio = Math.max(0, Math.min(1, (track.doneStops - segStart) / seg.stops));
     const fillW = w * doneRatio;
 
+    const segFill = seg.isBus ? "var(--bus-track)" : seg.color;
+    const dotStroke = seg.isBus ? "#246bff" : seg.color;
+
     svg += `<rect x="${x}" y="${barY}" width="${w}" height="${barH}" rx="3" fill="var(--track-unfilled)"/>`;
     if (fillW > 0.5) {
-      svg += `<rect x="${x}" y="${barY}" width="${fillW}" height="${barH}" rx="3" fill="${seg.color}"/>`;
+      svg += `<rect x="${x}" y="${barY}" width="${fillW}" height="${barH}" rx="3" fill="${segFill}"/>`;
     }
     if (!track.atTransfer && track.doneStops >= segStart && track.doneStops <= segEnd && headX === null) {
       headX = x + fillW;
-      headColor = seg.color;
+      headColor = dotStroke;
     }
     if (idx < track.segments.length - 1) {
       const mx = x + w + gap / 2;
@@ -732,7 +741,7 @@ function renderPill(p) {
     const w = measureChipWidth(p.chip.text, 20, 6.5, 11.5);
     const chipR = w <= 21 ? 10 : 7.8;
     if (p.chip.isBus) {
-      leftPart += `<span class="pill-chip">${squircleSvg(w, 20, chipR, "#edf2fa", true, 3.8, p.chip.text, "#14223d", 11.5, 1.3, 0.6)}</span>`;
+      leftPart += `<span class="pill-chip">${squircleSvg(w, 20, chipR, "#edf2fa", true, 3.8, p.chip.text, "#14223d", 11.5, 0.6, 0.6)}</span>`;
     } else {
       leftPart += `<span class="pill-chip">${squircleSvg(w, 20, chipR, p.chip.bg, false, 0, p.chip.text, p.chip.fg || "#fff", 11.5, 0, 0.6)}</span>`;
     }
@@ -773,7 +782,7 @@ function renderInlinePill(pill) {
   if (!pill) return "";
   const w = measureChipWidth(pill.text, 18, 6, 11);
   if (pill.isBus) {
-    return `<span class="inline-pill">${squircleSvg(w, 18, 6, "var(--bus-bg)", true, 2.2, pill.text, "var(--bus-fg)", 11, 0.8)}</span>`;
+    return `<span class="inline-pill">${squircleSvg(w, 18, 6, "var(--bus-bg)", true, 2.2, pill.text, "var(--bus-fg)", 11, 0.3)}</span>`;
   }
   return `<span class="inline-pill">${squircleSvg(w, 18, 6, pill.bg, false, 0, pill.text, pill.fg || "#fff", 11, 0)}</span>`;
 }

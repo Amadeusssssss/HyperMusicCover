@@ -296,7 +296,7 @@ private fun CommuteSection(refreshKey: Int) {
 
 /**
  * Step-by-step Super Island preview inside「地铁通勤」: Start -> Next -> ... -> End,
- * driving [AmapTransitShowcase] inside 高德's process so all 16 card states can be inspected.
+ * driving [AmapTransitShowcase] inside 高德's process so all v7 card states can be inspected.
  */
 @Composable
 private fun ShowcaseRow() {

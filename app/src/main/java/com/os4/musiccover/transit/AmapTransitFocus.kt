@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Icon
@@ -38,6 +39,7 @@ internal object AmapTransitFocus {
     const val BUS_COLOR = 0xff246bff.toInt()
     private const val BUS_SOFT_WHITE_DARK = 0xffedf2fa.toInt()
     private const val BUS_SOFT_WHITE_LIGHT = 0xffe5ecf6.toInt()
+    private const val BUS_TRACK_LIGHT = 0xffc4d3e8.toInt()
     private const val BUS_TEXT_NAVY = 0xff14223d.toInt()
     private const val EXIT_COLOR = 0xff2e7bff.toInt()
     private const val FLAG_COLOR = 0xff2bc48a.toInt()
@@ -691,7 +693,7 @@ internal object AmapTransitFocus {
             val openDir = cur.openDirection.trim()
 
             return if (differentStation && nextBoard.isNotEmpty()) {
-                val walkPhrase = if (walkDist.isNotEmpty()) "步行 ${walkDist} →" else "步行 →"
+                val walkPhrase = if (walkDist.isNotEmpty()) "步行 ${walkDist} 至" else "步行至"
                 Model(
                     pillIconKind = ridePillKind,
                     pillIconColor = color,
@@ -725,7 +727,7 @@ internal object AmapTransitFocus {
                     prefix = "即将换乘",
                     title = off,
                     eta = compactEtaIfNeeded(eta, 4 + off.length),
-                    contentPre = "→",
+                    contentPre = "",
                     contentPill = nextPill,
                     contentPost = formatDirection(next.lineDirection),
                     subText1 = openDir,
@@ -922,7 +924,7 @@ internal object AmapTransitFocus {
                 prefix = fixedAction,
                 title = expandedTitle,
                 eta = "",
-                contentPre = if (openDir.isNotEmpty()) "已到站 · $openDir" else "已到站",
+                contentPre = if (openDir.isNotEmpty()) openDir else "请准备下车",
             )
         }
     }
@@ -952,7 +954,7 @@ internal object AmapTransitFocus {
         badgeKind = BadgeKind.ALERT,
         iconColor = ALERT_COLOR,
         title = card.lockTitle.ifEmpty { "已偏航" },
-        contentPre = "已偏离当前方案，点击返回高德重算",
+        contentPre = "已偏离当前方案，点击返回高德重新规划",
         contentDanger = true,
     )
 
@@ -1261,9 +1263,15 @@ internal object AmapTransitFocus {
                 p.color = fgFor(bg)
             }
             p.textAlign = Paint.Align.CENTER
-            val fm = p.fontMetrics
-            val centerY = h / 2f - if (isBus) 1.3f * d else 0f
-            c.drawText(text, w / 2f, centerY - (fm.ascent + fm.descent) / 2f, p)
+            if (isBus) {
+                val bounds = Rect()
+                p.getTextBounds(text, 0, text.length, bounds)
+                val centerY = (h - bandH) / 2f + 0.7f * d
+                c.drawText(text, w / 2f, centerY - bounds.exactCenterY(), p)
+            } else {
+                val fm = p.fontMetrics
+                c.drawText(text, w / 2f, h / 2f - (fm.ascent + fm.descent) / 2f, p)
+            }
             bmp
         }
     }
@@ -1489,9 +1497,15 @@ internal object AmapTransitFocus {
                     else -> 13f
                 }
                 p.textSize = sp * d
-                val fm = p.fontMetrics
-                val centerY = sz / 2f - bandH * 0.25f
-                c.drawText(main, sz / 2f, centerY - (fm.ascent + fm.descent) / 2f, p)
+                if (isBus) {
+                    val bounds = Rect()
+                    p.getTextBounds(main, 0, main.length, bounds)
+                    val centerY = (sz - bandH) / 2f + 0.8f * d
+                    c.drawText(main, sz / 2f, centerY - bounds.exactCenterY(), p)
+                } else {
+                    val fm = p.fontMetrics
+                    c.drawText(main, sz / 2f, sz / 2f - (fm.ascent + fm.descent) / 2f, p)
+                }
             }
             bmp
         }
@@ -1530,52 +1544,39 @@ internal object AmapTransitFocus {
                 p.color = fgFor(spec.color)
             }
             p.textAlign = Paint.Align.CENTER
-            val fm = p.fontMetrics
-            val centerY = h / 2f - if (spec.isBus) 0.8f * d else 0f
-            c.drawText(spec.text, w / 2f, centerY - (fm.ascent + fm.descent) / 2f, p)
+            if (spec.isBus) {
+                val bounds = Rect()
+                p.getTextBounds(spec.text, 0, spec.text.length, bounds)
+                val centerY = (h - bandH) / 2f + 0.5f * d
+                c.drawText(spec.text, w / 2f, centerY - bounds.exactCenterY(), p)
+            } else {
+                val fm = p.fontMetrics
+                c.drawText(spec.text, w / 2f, h / 2f - (fm.ascent + fm.descent) / 2f, p)
+            }
             bmp
         }
     }
 
-    /** 36dp brand-blue pill CTA button with mini navigation arrow. */
+    /** 34dp HyperOS/ColorOS neutral pill CTA button (flat, borderless, text-only). */
     private fun cachedActionButton(label: String, dark: Boolean, d: Float): Bitmap {
         val key = "cta|$label|$dark"
         return cached(key) {
-            val h = (36f * d).roundToInt().coerceAtLeast(36)
+            val h = (34f * d).roundToInt().coerceAtLeast(34)
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = Typeface.create("mipro-medium", Typeface.BOLD)
-                textSize = 12f * d
+                textSize = 12.5f * d
             }
-            val iconSz = 12f * d
-            val gap = 4f * d
-            val pad = 11f * d
-            val tw = p.measureText(label)
-            val w = (pad * 2f + iconSz + gap + tw).roundToInt()
+            val pad = 14f * d
+            val w = (pad * 2f + p.measureText(label)).roundToInt()
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp)
             val r = h / 2f
-            val rect = RectF(0.6f * d, 0.6f * d, w - 0.6f * d, h - 0.6f * d)
-            p.color = if (dark) 0x382e7bff else 0xffebf3ff.toInt()
-            c.drawRoundRect(rect, r, r, p)
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = 1f * d
-            p.color = if (dark) 0x594c96ff else 0x402e7bff
-            c.drawRoundRect(rect, r, r, p)
-            p.style = Paint.Style.FILL
-
-            val fg = if (dark) 0xff80bcff.toInt() else 0xff1464f0.toInt()
-            p.color = fg
-            // Navigation arrow glyph
-            c.save()
-            c.translate(pad, (h - iconSz) / 2f)
-            val s = iconSz / 16f
-            c.scale(s, s)
-            c.drawPath(Path().apply { moveTo(13.5f, 2.5f); lineTo(2.5f, 7.2f); lineTo(7.2f, 8.8f); lineTo(8.8f, 13.5f); close() }, p)
-            c.restore()
-
-            p.textAlign = Paint.Align.LEFT
+            p.color = if (dark) 0x24ffffff else 0x1111141a
+            c.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), r, r, p)
+            p.color = if (dark) 0xffffffff.toInt() else 0xff14161a.toInt()
+            p.textAlign = Paint.Align.CENTER
             val fm = p.fontMetrics
-            c.drawText(label, pad + iconSz + gap, h / 2f - (fm.ascent + fm.descent) / 2f, p)
+            c.drawText(label, w / 2f, h / 2f - (fm.ascent + fm.descent) / 2f, p)
             bmp
         }
     }
@@ -1701,7 +1702,7 @@ internal object AmapTransitFocus {
             // Ridden solid segment
             if (ratio > 0f) {
                 val fillW = max(barH, segW * ratio).coerceAtMost(segW)
-                p.color = seg.color
+                p.color = if (seg.isBus) (if (dark) BUS_SOFT_WHITE_DARK else BUS_TRACK_LIGHT) else seg.color
                 c.drawRoundRect(RectF(cursor, barTop, cursor + fillW, barTop + barH), barR, barR, p)
             }
 
@@ -1747,7 +1748,7 @@ internal object AmapTransitFocus {
             c.drawCircle(clampedX, barMidY, 5.2f * d, p)
             p.style = Paint.Style.STROKE
             p.strokeWidth = 2f * d
-            p.color = activeSeg.color
+            p.color = if (activeSeg.isBus) BUS_COLOR else activeSeg.color
             c.drawCircle(clampedX, barMidY, 5.2f * d, p)
         }
 
